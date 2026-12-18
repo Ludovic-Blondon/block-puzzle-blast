@@ -92,11 +92,14 @@
     "newBest": "NEW BEST!",
     "score": "Score",
     "best": "Best",
+    "lines": "Lines",
+    "objective": "Goal",
     "coinsEarned": "Coins Earned",
     "playAgain": "PLAY AGAIN",
     "share": "SHARE",
     "home": "HOME",
-    "shareMessage": "Score: {{score}} in {{mode}} mode on {{app}}. Can you beat it?"
+    "shareMessage": "Score: {{score}} in {{mode}} mode on {{app}}. Can you beat it?",
+    "shareDaily": "{{lines}}/{{objective}} lines in today's Daily Challenge on {{app}}. Can you beat it?"
   },
   "dailyReward": {
     "title": "DAILY REWARD",

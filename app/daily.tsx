@@ -183,6 +183,7 @@ export default function DailyScreen() {
         isNewBest={success}
         coinsEarned={dailyRewarded ? DAILY_CHALLENGE_COINS : 0}
         modeName={t('daily.mode')}
+        isDaily
         onPlayAgain={handlePlayAgain}
         onGoHome={() => router.back()}
       />

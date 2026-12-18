@@ -11,6 +11,8 @@ interface GameOverModalProps {
   isNewBest: boolean;
   coinsEarned: number;
   modeName?: string;
+  // Daily challenge: score is the lines cleared, bestScore the objective and isNewBest its success
+  isDaily?: boolean;
   onPlayAgain: () => void;
   onGoHome: () => void;
 }
@@ -22,6 +24,7 @@ export default function GameOverModal({
   isNewBest,
   coinsEarned,
   modeName,
+  isDaily = false,
   onPlayAgain,
   onGoHome,
 }: GameOverModalProps) {
@@ -46,12 +49,11 @@ export default function GameOverModal({
 
   const handleShare = async () => {
     try {
+      const app = Constants.expoConfig?.name ?? 'Block Puzzle Blast';
       await Share.share({
-        message: t('gameOver.shareMessage', {
-          score: score.toLocaleString(),
-          mode,
-          app: Constants.expoConfig?.name ?? 'Block Puzzle Blast',
-        }),
+        message: isDaily
+          ? t('gameOver.shareDaily', { lines: score, objective: bestScore, app })
+          : t('gameOver.shareMessage', { score: score.toLocaleString(), mode, app }),
       });
     } catch {
       // Sharing not available
@@ -65,15 +67,17 @@ export default function GameOverModal({
           <Text style={styles.title}>{t('gameOver.title')}</Text>
           {mode !== classicName && <Text style={styles.modeLabel}>{mode}</Text>}
 
-          {isNewBest && <Text style={styles.newBest}>{t('gameOver.newBest')}</Text>}
+          {isNewBest && (
+            <Text style={styles.newBest}>{isDaily ? t('daily.challengeComplete') : t('gameOver.newBest')}</Text>
+          )}
 
           <View style={styles.scoreContainer}>
             <View style={styles.scoreRow}>
-              <Text style={styles.scoreLabel}>{t('gameOver.score')}</Text>
+              <Text style={styles.scoreLabel}>{isDaily ? t('gameOver.lines') : t('gameOver.score')}</Text>
               <Text style={styles.scoreValue}>{score.toLocaleString()}</Text>
             </View>
             <View style={styles.scoreRow}>
-              <Text style={styles.scoreLabel}>{t('gameOver.best')}</Text>
+              <Text style={styles.scoreLabel}>{isDaily ? t('gameOver.objective') : t('gameOver.best')}</Text>
               <Text style={styles.bestValue}>{bestScore.toLocaleString()}</Text>
             </View>
             <View style={styles.divider} />

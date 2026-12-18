@@ -92,11 +92,14 @@
     "newBest": "NOUVEAU RECORD !",
     "score": "Score",
     "best": "Record",
+    "lines": "Lignes",
+    "objective": "Objectif",
     "coinsEarned": "Pièces gagnées",
     "playAgain": "REJOUER",
     "share": "PARTAGER",
     "home": "ACCUEIL",
-    "shareMessage": "Score : {{score}} en mode {{mode}} sur {{app}}. Tu peux faire mieux ?"
+    "shareMessage": "Score : {{score}} en mode {{mode}} sur {{app}}. Tu peux faire mieux ?",
+    "shareDaily": "{{lines}}/{{objective}} lignes au Défi du jour sur {{app}}. Tu peux faire mieux ?"
   },
   "dailyReward": {
     "title": "RÉCOMPENSE DU JOUR",
