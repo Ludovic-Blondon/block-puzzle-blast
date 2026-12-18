@@ -7,6 +7,7 @@ import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
 import { ThemeProvider } from '../src/utils/ThemeContext';
 import ErrorBoundary from '../src/components/ErrorBoundary';
+import AchievementToastHost from '../src/components/AchievementToastHost';
 import { soundManager } from '../src/audio/SoundManager';
 import '../src/locales/i18n';
 
@@ -55,6 +56,7 @@ export default function RootLayout() {
             <Stack.Screen name="achievements" />
             <Stack.Screen name="leaderboard" />
           </Stack>
+          <AchievementToastHost />
         </View>
       </ThemeProvider>
     </ErrorBoundary>

@@ -23,7 +23,6 @@ import ScoreFlyUp from '../src/components/effects/ScoreFlyUp';
 import BombExplosion from '../src/components/effects/BombExplosion';
 import LineSweep from '../src/components/effects/LineSweep';
 import LevelUpBanner from '../src/components/effects/LevelUpBanner';
-import AchievementToast from '../src/components/effects/AchievementToast';
 import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
 import { PowerUpType } from '../src/constants/config';
 import { soundManager } from '../src/audio/SoundManager';
@@ -65,9 +64,7 @@ export default function GameScreen() {
     coins,
     bestScore,
     powerUps,
-    pendingAchievementToast,
     usePowerUp,
-    dismissAchievementToast,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
@@ -260,16 +257,6 @@ export default function GameScreen() {
       colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
-      {/* Achievement toast */}
-      {pendingAchievementToast && (
-        <AchievementToast
-          name={t('achievements_data.' + pendingAchievementToast.id, { defaultValue: pendingAchievementToast.name })}
-          tier={pendingAchievementToast.tier}
-          visible={true}
-          onDone={dismissAchievementToast}
-        />
-      )}
-
       {/* Level up banner */}
       <LevelUpBanner
         level={levelUpLevel}
