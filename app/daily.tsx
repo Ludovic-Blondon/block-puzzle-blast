@@ -47,6 +47,10 @@ export default function DailyScreen() {
   // Lines, the objective and its reward are recorded by the game store: these effects are only
   // sound and haptics
   useEffect(() => {
+    if (movesPlayed > 0) soundManager.play('place');
+  }, [movesPlayed]);
+
+  useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
       hapticSuccess();
       soundManager.play('lineClear');

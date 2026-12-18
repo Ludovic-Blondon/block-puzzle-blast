@@ -95,9 +95,13 @@ export default function GameScreen() {
     if (lastScoreResult && lastScoreResult.points > 0) {
       setLastPoints(lastScoreResult.points);
       setScoreFlyTrigger((t) => t + 1);
-      soundManager.play('place');
     }
   }, [lastScoreResult]);
+
+  // Every placement makes a sound, not only the ones that clear a line
+  useEffect(() => {
+    if (movesPlayed > 0) soundManager.play('place');
+  }, [movesPlayed]);
 
   useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
