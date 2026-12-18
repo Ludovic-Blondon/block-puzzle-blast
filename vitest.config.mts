@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   test: {
@@ -7,7 +7,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '../locales/i18n': path.resolve(__dirname, 'src/__mocks__/i18n.ts'),
+      '../locales/i18n': fileURLToPath(new URL('./src/__mocks__/i18n.ts', import.meta.url)),
     },
   },
 });

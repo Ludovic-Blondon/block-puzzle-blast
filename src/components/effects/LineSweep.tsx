@@ -120,7 +120,7 @@ export default function LineSweep({
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 285,
   },
   cellOverlay: {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
+import { type HostInstance, View, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,7 +61,7 @@ export default function BlitzScreen() {
   const [lastPoints, setLastPoints] = useState(0);
 
   const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  const gridViewRef = useRef<View>(null);
+  const gridViewRef = useRef<HostInstance>(null);
 
   // Start game
   useEffect(() => {
