@@ -13,7 +13,7 @@ import {
 import { ACHIEVEMENT_DEFINITIONS, AchievementDefinition } from '../constants/achievements';
 import { getDailyMissions, getWeeklyMissions, MissionDefinition, MissionTrackingKey } from '../constants/missions';
 import { THEMES } from '../constants/themes';
-import { getTodayKey, getYesterdayKey } from '../utils/date';
+import { getTodayKey, getYesterdayKey, getWeekKey } from '../utils/date';
 
 interface Achievement {
   id: string;
@@ -92,7 +92,7 @@ interface PlayerState {
   // Missions
   dailyMissionsDate: string | null;
   dailyMissions: MissionProgress[];
-  weeklyMissionsWeek: number;
+  weeklyMissionsWeek: number; // getWeekKey() of the week the weekly missions were drawn for
   weeklyMissions: MissionProgress[];
   missionsCompleted: number;
 
@@ -179,12 +179,6 @@ function buildAchievements(): Achievement[] {
     tier: def.tier,
     secret: def.secret,
   }));
-}
-
-function getWeekNumber(): number {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), 0, 1);
-  return Math.ceil(((now.getTime() - start.getTime()) / 86400000 + start.getDay() + 1) / 7);
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -602,7 +596,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   refreshMissions: () => {
     const state = get();
     const today = getTodayKey();
-    const week = getWeekNumber();
+    const week = getWeekKey();
 
     const updates: Partial<PlayerState> = {};
 
@@ -641,7 +635,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     get().refreshMissions();
     const state = get();
     const allDaily = [...(getDailyMissions(state.dailyMissionsDate || getTodayKey()))];
-    const allWeekly = [...getWeeklyMissions(state.weeklyMissionsWeek || getWeekNumber())];
+    const allWeekly = [...getWeeklyMissions(state.weeklyMissionsWeek || getWeekKey())];
 
     let dailyChanged = false;
     const newDaily = state.dailyMissions.map((m) => {
@@ -675,7 +669,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   claimMission: (missionId, type) => {
     const state = get();
     const allDaily = getDailyMissions(state.dailyMissionsDate || getTodayKey());
-    const allWeekly = getWeeklyMissions(state.weeklyMissionsWeek || getWeekNumber());
+    const allWeekly = getWeeklyMissions(state.weeklyMissionsWeek || getWeekKey());
 
     if (type === 'daily') {
       const idx = state.dailyMissions.findIndex((m) => m.id === missionId);
