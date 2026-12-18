@@ -16,6 +16,7 @@ import BlockTray from '../src/components/BlockTray';
 import GameOverModal from '../src/components/GameOverModal';
 import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
 import { soundManager } from '../src/audio/SoundManager';
+import { useConfirmQuit } from '../src/hooks/useConfirmQuit';
 
 export default function DailyScreen() {
   const { t } = useTranslation();
@@ -25,65 +26,49 @@ export default function DailyScreen() {
   const insets = useSafeAreaInsets();
 
   const {
-    grid, currentPieces, isGameOver, lastClearResult,
-    dailyMovesLeft, dailyObjective, dailyLinesCleared,
-    startNewGame, tryPlacePiece,
+    grid, currentPieces, isGameOver, lastClearResult, clearId, movesPlayed,
+    dailyMovesLeft, dailyObjective, dailyLinesCleared, dailyCompleted, dailyRewarded,
+    startNewGame, quitGame, tryPlacePiece,
   } = useGameStore();
 
-  const {
-    incrementGamesPlayed, addLinesCleared,
-    hasDailyChallengeRewardToday, claimDailyChallengeReward, saveData,
-  } = usePlayerStore();
+  const { hasDailyChallengeRewardToday } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
   const [ghostValid, setGhostValid] = useState(false);
-  const [gameStarted, setGameStarted] = useState(false);
-  const [challengeComplete, setChallengeComplete] = useState(false);
-  // Whether this run earned the daily reward (only the first success of the day does)
-  const [rewarded, setRewarded] = useState(false);
 
   const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
   const gridViewRef = useRef<HostInstance>(null);
 
+  // Normally started by the home screen before navigating here (see game.tsx)
   useEffect(() => {
-    if (!gameStarted) {
-      startNewGame('daily');
-      incrementGamesPlayed();
-      setGameStarted(true);
-    }
+    if (useGameStore.getState().mode !== 'daily') startNewGame('daily');
   }, []);
 
+  // Lines, the objective and its reward are recorded by the game store: these effects are only
+  // sound and haptics
   useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
-      addLinesCleared(lastClearResult.linesCleared);
       hapticSuccess();
       soundManager.play('lineClear');
     }
   }, [lastClearResult]);
 
-  // Check daily objective completion
   useEffect(() => {
-    if (dailyLinesCleared >= dailyObjective && !challengeComplete) {
-      setChallengeComplete(true);
-      setRewarded(claimDailyChallengeReward());
-      soundManager.play('achievement');
-    }
-  }, [dailyLinesCleared, dailyObjective]);
+    if (dailyCompleted) soundManager.play('achievement');
+  }, [dailyCompleted]);
 
   const handlePlayAgain = () => {
     startNewGame('daily');
-    incrementGamesPlayed();
-    setChallengeComplete(false);
-    setRewarded(false);
   };
 
   useEffect(() => {
     if (isGameOver) {
       hapticHeavy();
       soundManager.play('gameOver');
-      saveData();
     }
   }, [isGameOver]);
+
+  useConfirmQuit(movesPlayed > 0 && !isGameOver, { onQuit: quitGame });
 
   const screenToGrid = useCallback((screenX: number, screenY: number) => {
     if (!gridRef.current) return null;
@@ -131,7 +116,7 @@ export default function DailyScreen() {
   }, []);
 
   const success = dailyLinesCleared >= dailyObjective;
-  const rewardAlreadyClaimed = !rewarded && hasDailyChallengeRewardToday();
+  const rewardAlreadyClaimed = !dailyRewarded && hasDailyChallengeRewardToday();
 
   return (
     <LinearGradient
@@ -175,7 +160,7 @@ export default function DailyScreen() {
       <View style={styles.gridWrapper}>
         <Grid
           ref={gridViewRef} grid={grid} ghostCells={ghostCells} ghostValid={ghostValid}
-          clearingRows={lastClearResult?.clearedRows} clearingCols={lastClearResult?.clearedCols}
+          clearedCells={lastClearResult?.clearedCells} clearId={clearId}
           onLayout={handleGridLayout} gridSize={gridContainerSize}
         />
       </View>
@@ -192,7 +177,7 @@ export default function DailyScreen() {
         score={dailyLinesCleared}
         bestScore={dailyObjective}
         isNewBest={success}
-        coinsEarned={rewarded ? DAILY_CHALLENGE_COINS : 0}
+        coinsEarned={dailyRewarded ? DAILY_CHALLENGE_COINS : 0}
         modeName={t('daily.mode')}
         onPlayAgain={handlePlayAgain}
         onGoHome={() => router.back()}

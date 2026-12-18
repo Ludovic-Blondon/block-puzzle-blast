@@ -37,6 +37,12 @@
     "hint": "Utilise un bonus pour continuer",
     "giveUp": "Terminer"
   },
+  "quit": {
+    "title": "Quitter la partie ?",
+    "message": "La partie sera terminée et ton score enregistré.",
+    "cancel": "Continuer",
+    "confirm": "Quitter"
+  },
   "shop": {
     "title": "BOUTIQUE",
     "powerUps": "Bonus",
@@ -60,7 +66,9 @@
   "leaderboard": {
     "title": "CLASSEMENT",
     "noScores": "Aucun score !",
-    "playToRecord": "Joue en {{mode}} pour établir un record"
+    "playToRecord": "Joue en {{mode}} pour établir un record",
+    "lines_one": "{{count}} ligne",
+    "lines_other": "{{count}} lignes"
   },
   "tutorial": {
     "skip": "Passer le tutoriel",

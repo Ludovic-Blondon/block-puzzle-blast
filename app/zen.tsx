@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '../src/store/gameStore';
-import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
 import { GRID_SIZE, CELL_GAP } from '../src/constants/config';
 import { getPieceHeight, getPieceWidth } from '../src/game/pieces';
@@ -22,29 +21,23 @@ export default function ZenScreen() {
 
   const {
     grid, currentPieces, zenLinesCleared,
-    lastClearResult, startNewGame, tryPlacePiece,
+    lastClearResult, clearId, startNewGame, tryPlacePiece,
   } = useGameStore();
-
-  const { addZenLines, incrementGamesPlayed } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
   const [ghostValid, setGhostValid] = useState(false);
-  const [gameStarted, setGameStarted] = useState(false);
 
   const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
   const gridViewRef = useRef<HostInstance>(null);
 
+  // Normally started by the home screen before navigating here (see game.tsx)
   useEffect(() => {
-    if (!gameStarted) {
-      startNewGame('zen');
-      incrementGamesPlayed();
-      setGameStarted(true);
-    }
+    if (useGameStore.getState().mode !== 'zen') startNewGame('zen');
   }, []);
 
+  // Zen lines are recorded by the game store: this effect is only feedback
   useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
-      addZenLines(lastClearResult.linesCleared);
       hapticSuccess();
     }
   }, [lastClearResult]);
@@ -116,7 +109,7 @@ export default function ZenScreen() {
       <View style={styles.gridWrapper}>
         <Grid
           ref={gridViewRef} grid={grid} ghostCells={ghostCells} ghostValid={ghostValid}
-          clearingRows={lastClearResult?.clearedRows} clearingCols={lastClearResult?.clearedCols}
+          clearedCells={lastClearResult?.clearedCells} clearId={clearId}
           onLayout={handleGridLayout} gridSize={gridContainerSize}
         />
       </View>

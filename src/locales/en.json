@@ -37,6 +37,12 @@
     "hint": "Use a power-up to keep going",
     "giveUp": "End game"
   },
+  "quit": {
+    "title": "Leave the game?",
+    "message": "The game will end and your score will be saved.",
+    "cancel": "Keep playing",
+    "confirm": "Leave"
+  },
   "shop": {
     "title": "SHOP",
     "powerUps": "Power-ups",
@@ -60,7 +66,9 @@
   "leaderboard": {
     "title": "LEADERBOARD",
     "noScores": "No scores yet!",
-    "playToRecord": "Play {{mode}} to set a record"
+    "playToRecord": "Play {{mode}} to set a record",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines"
   },
   "tutorial": {
     "skip": "Skip tutorial",

@@ -28,6 +28,7 @@ import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
 import { PowerUpType } from '../src/constants/config';
 import { soundManager } from '../src/audio/SoundManager';
 import { usePowerUpAnimation } from '../src/hooks/usePowerUpAnimation';
+import { useConfirmQuit } from '../src/hooks/useConfirmQuit';
 
 export default function GameScreen() {
   const { t } = useTranslation();
@@ -45,10 +46,15 @@ export default function GameScreen() {
     isStuck,
     lastClearResult,
     lastScoreResult,
+    clearId,
+    movesPlayed,
+    sessionCoins,
+    isNewBest,
     level,
     lastLevel,
     startNewGame,
     endGame,
+    quitGame,
     tryPlacePiece,
     applyBombToGrid,
     applyClearLineToGrid,
@@ -59,29 +65,14 @@ export default function GameScreen() {
     coins,
     bestScore,
     powerUps,
-    xp,
     pendingAchievementToast,
-    addCoins,
-    updateBestScore,
-    incrementGamesPlayed,
-    addLinesCleared,
     usePowerUp,
-    updateMaxComboLines,
-    updateMaxStreak,
-    addScoreXP,
-    addScoreAccumulated,
-    incrementPiecesPlaced,
-    incrementComboCount,
-    addLeaderboardEntry,
     dismissAchievementToast,
-    saveData,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
   const [ghostValid, setGhostValid] = useState(false);
   const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
-  const [totalCoinsEarned, setTotalCoinsEarned] = useState(0);
-  const [gameStarted, setGameStarted] = useState(false);
 
   // Effects triggers
   const [shakeTrigger, setShakeTrigger] = useState(0);
@@ -93,59 +84,32 @@ export default function GameScreen() {
   const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
   const gridViewRef = useRef<HostInstance>(null);
 
-  // Start game on mount
+  // The home screen starts the game before navigating here, so the first render already shows a
+  // fresh game: effects below never see the previous game's state. Fallback for any other way in.
   useEffect(() => {
-    if (!gameStarted) {
-      startNewGame('classic');
-      incrementGamesPlayed();
-      setGameStarted(true);
-      setTotalCoinsEarned(0);
-    }
+    if (useGameStore.getState().mode !== 'classic') startNewGame('classic');
   }, []);
 
-  // Track coins earned & score XP
+  // Rewards and stats are recorded by the game store: these effects are only sound and visuals
   useEffect(() => {
-    if (lastScoreResult && lastScoreResult.coinsEarned > 0) {
-      addCoins(lastScoreResult.coinsEarned);
-      setTotalCoinsEarned((prev) => prev + lastScoreResult.coinsEarned);
-    }
     if (lastScoreResult && lastScoreResult.points > 0) {
-      addScoreAccumulated(lastScoreResult.points);
       setLastPoints(lastScoreResult.points);
       setScoreFlyTrigger((t) => t + 1);
       soundManager.play('place');
     }
   }, [lastScoreResult]);
 
-  // Track lines cleared + combos
   useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
-      addLinesCleared(lastClearResult.linesCleared);
-      updateMaxComboLines(lastClearResult.linesCleared);
       hapticSuccess();
       soundManager.play('lineClear');
 
       if (lastClearResult.linesCleared >= 2) {
-        incrementComboCount();
         soundManager.play('combo');
         setShakeTrigger((t) => t + 1);
       }
     }
   }, [lastClearResult]);
-
-  // Track streak
-  useEffect(() => {
-    if (streak > 0) {
-      updateMaxStreak(streak);
-    }
-  }, [streak]);
-
-  // Piece placed tracking
-  useEffect(() => {
-    if (lastScoreResult) {
-      incrementPiecesPlaced();
-    }
-  }, [lastScoreResult]);
 
   // Level-up detection
   useEffect(() => {
@@ -156,17 +120,14 @@ export default function GameScreen() {
     }
   }, [level, lastLevel]);
 
-  // Game over handling
   useEffect(() => {
     if (isGameOver) {
       hapticHeavy();
       soundManager.play('gameOver');
-      updateBestScore(score);
-      addScoreXP(score, 'classic');
-      addLeaderboardEntry(score, 'classic');
-      saveData();
     }
   }, [isGameOver]);
+
+  useConfirmQuit(movesPlayed > 0 && !isGameOver, { onQuit: quitGame });
 
   const screenToGrid = useCallback(
     (screenX: number, screenY: number) => {
@@ -253,8 +214,6 @@ export default function GameScreen() {
 
   const handlePlayAgain = () => {
     startNewGame('classic');
-    incrementGamesPlayed();
-    setTotalCoinsEarned(0);
   };
 
   const handleGoHome = () => {
@@ -338,8 +297,8 @@ export default function GameScreen() {
             grid={grid}
             ghostCells={ghostCells}
             ghostValid={ghostValid}
-            clearingRows={lastClearResult?.clearedRows}
-            clearingCols={lastClearResult?.clearedCols}
+            clearedCells={lastClearResult?.clearedCells}
+            clearId={clearId}
             onLayout={handleGridLayout}
             gridSize={gridContainerSize}
             onCellPress={!animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine') ? handleGridCellPress : undefined}
@@ -404,8 +363,8 @@ export default function GameScreen() {
         visible={isGameOver}
         score={score}
         bestScore={Math.max(bestScore, score)}
-        isNewBest={score > bestScore}
-        coinsEarned={totalCoinsEarned}
+        isNewBest={isNewBest}
+        coinsEarned={sessionCoins}
         modeName={t('game.classic')}
         onPlayAgain={handlePlayAgain}
         onGoHome={handleGoHome}

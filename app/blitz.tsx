@@ -26,6 +26,7 @@ import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
 import { PowerUpType } from '../src/constants/config';
 import { soundManager } from '../src/audio/SoundManager';
 import { usePowerUpAnimation } from '../src/hooks/usePowerUpAnimation';
+import { useConfirmQuit } from '../src/hooks/useConfirmQuit';
 import BombExplosion from '../src/components/effects/BombExplosion';
 import LineSweep from '../src/components/effects/LineSweep';
 
@@ -38,24 +39,20 @@ export default function BlitzScreen() {
 
   const {
     grid, currentPieces, score, streak, isGameOver, isStuck,
-    lastClearResult, lastScoreResult, timeRemaining, timerRunning,
-    startNewGame, endGame, tryPlacePiece, applyBombToGrid, applyClearLineToGrid,
-    rotatePieceInTray, tickTimer,
+    lastClearResult, lastScoreResult, clearId, movesPlayed, sessionCoins, isNewBest,
+    timeRemaining, timerRunning,
+    startNewGame, endGame, quitGame, setTimerPaused, tryPlacePiece, applyBombToGrid,
+    applyClearLineToGrid, rotatePieceInTray, tickTimer,
   } = useGameStore();
 
   const {
     coins, bestScoreBlitz, powerUps, pendingAchievementToast,
-    addCoins, updateBestScore, incrementGamesPlayed, addLinesCleared,
-    usePowerUp, updateMaxComboLines, updateMaxStreak,
-    addScoreXP, addScoreAccumulated, incrementPiecesPlaced,
-    incrementComboCount, addLeaderboardEntry, dismissAchievementToast, saveData,
+    usePowerUp, dismissAchievementToast,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
   const [ghostValid, setGhostValid] = useState(false);
   const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
-  const [totalCoinsEarned, setTotalCoinsEarned] = useState(0);
-  const [gameStarted, setGameStarted] = useState(false);
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [scoreFlyTrigger, setScoreFlyTrigger] = useState(0);
   const [lastPoints, setLastPoints] = useState(0);
@@ -63,14 +60,9 @@ export default function BlitzScreen() {
   const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
   const gridViewRef = useRef<HostInstance>(null);
 
-  // Start game
+  // Normally started by the home screen before navigating here (see game.tsx)
   useEffect(() => {
-    if (!gameStarted) {
-      startNewGame('blitz');
-      incrementGamesPlayed();
-      setGameStarted(true);
-      setTotalCoinsEarned(0);
-    }
+    if (useGameStore.getState().mode !== 'blitz') startNewGame('blitz');
   }, []);
 
   // Timer tick
@@ -80,14 +72,9 @@ export default function BlitzScreen() {
     return () => clearInterval(interval);
   }, [timerRunning, isGameOver]);
 
-  // Track coins & score
+  // Rewards and stats are recorded by the game store: these effects are only sound and visuals
   useEffect(() => {
-    if (lastScoreResult && lastScoreResult.coinsEarned > 0) {
-      addCoins(lastScoreResult.coinsEarned);
-      setTotalCoinsEarned((prev) => prev + lastScoreResult.coinsEarned);
-    }
     if (lastScoreResult && lastScoreResult.points > 0) {
-      addScoreAccumulated(lastScoreResult.points);
       setLastPoints(lastScoreResult.points);
       setScoreFlyTrigger((t) => t + 1);
       soundManager.play('place');
@@ -96,12 +83,9 @@ export default function BlitzScreen() {
 
   useEffect(() => {
     if (lastClearResult && lastClearResult.linesCleared > 0) {
-      addLinesCleared(lastClearResult.linesCleared);
-      updateMaxComboLines(lastClearResult.linesCleared);
       hapticSuccess();
       soundManager.play('lineClear');
       if (lastClearResult.linesCleared >= 2) {
-        incrementComboCount();
         soundManager.play('combo');
         setShakeTrigger((t) => t + 1);
       }
@@ -109,23 +93,18 @@ export default function BlitzScreen() {
   }, [lastClearResult]);
 
   useEffect(() => {
-    if (streak > 0) updateMaxStreak(streak);
-  }, [streak]);
-
-  useEffect(() => {
-    if (lastScoreResult) incrementPiecesPlaced();
-  }, [lastScoreResult]);
-
-  useEffect(() => {
     if (isGameOver) {
       hapticHeavy();
       soundManager.play('gameOver');
-      updateBestScore(score, 'blitz');
-      addScoreXP(score, 'blitz');
-      addLeaderboardEntry(score, 'blitz');
-      saveData();
     }
   }, [isGameOver]);
+
+  // The timer stops while the player decides whether to leave
+  useConfirmQuit(movesPlayed > 0 && !isGameOver, {
+    onOpen: () => setTimerPaused(true),
+    onCancel: () => setTimerPaused(false),
+    onQuit: quitGame,
+  });
 
   const screenToGrid = useCallback((screenX: number, screenY: number) => {
     if (!gridRef.current) return null;
@@ -174,8 +153,6 @@ export default function BlitzScreen() {
 
   const handlePlayAgain = () => {
     startNewGame('blitz');
-    incrementGamesPlayed();
-    setTotalCoinsEarned(0);
   };
 
   const handlePowerUpSelect = (type: PowerUpType) => {
@@ -231,7 +208,7 @@ export default function BlitzScreen() {
       <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
         <View style={styles.gridWrapper}>
           <Grid ref={gridViewRef} grid={grid} ghostCells={ghostCells} ghostValid={ghostValid}
-            clearingRows={lastClearResult?.clearedRows} clearingCols={lastClearResult?.clearedCols}
+            clearedCells={lastClearResult?.clearedCells} clearId={clearId}
             onLayout={handleGridLayout} gridSize={gridContainerSize}
             onCellPress={!animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine') ? handleGridCellPress : undefined} />
           {bombAnimData && (
@@ -267,7 +244,7 @@ export default function BlitzScreen() {
         onRotateMidpoint={onRotateMidpoint} onRotateComplete={onRotateComplete} />
 
       <GameOverModal visible={isGameOver} score={score} bestScore={Math.max(bestScoreBlitz, score)}
-        isNewBest={score > bestScoreBlitz} coinsEarned={totalCoinsEarned} modeName={t('blitz.mode')}
+        isNewBest={isNewBest} coinsEarned={sessionCoins} modeName={t('blitz.mode')}
         onPlayAgain={handlePlayAgain} onGoHome={() => router.back()} />
     </LinearGradient>
   );

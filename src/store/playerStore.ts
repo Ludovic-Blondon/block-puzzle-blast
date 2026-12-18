@@ -13,6 +13,7 @@ import {
 import { ACHIEVEMENT_DEFINITIONS, AchievementDefinition } from '../constants/achievements';
 import { getDailyMissions, getWeeklyMissions, MissionDefinition, MissionTrackingKey } from '../constants/missions';
 import { THEMES } from '../constants/themes';
+import { getTodayKey, getYesterdayKey } from '../utils/date';
 
 interface Achievement {
   id: string;
@@ -35,6 +36,26 @@ interface LeaderboardEntry {
   score: number;
   date: string;
   mode: GameMode;
+}
+
+// What a single piece placement earned, as computed by the game store
+export interface PlacementStats {
+  linesCleared: number;
+  points: number;
+  coinsEarned: number;
+  streak: number;
+}
+
+// Each mode keeps its own top scores, so high classic scores never push blitz or daily ones out
+export const LEADERBOARD_SIZE_PER_MODE = 10;
+
+// Index into DAILY_REWARDS of the current streak day: the reward claimed today if there is one (so the
+// popup keeps showing it while it closes), otherwise the next claim, which only goes on with the
+// streak if the last claim was yesterday
+export function getDailyRewardIndex(lastDailyReward: string | null, dailyStreak: number): number {
+  if (lastDailyReward === getTodayKey()) return Math.max(dailyStreak - 1, 0) % DAILY_REWARDS.length;
+  if (lastDailyReward === getYesterdayKey()) return dailyStreak % DAILY_REWARDS.length;
+  return 0;
 }
 
 interface PlayerState {
@@ -126,6 +147,9 @@ interface PlayerState {
   completeTutorial: () => void;
   setSoundEnabled: (enabled: boolean) => void;
   addLeaderboardEntry: (score: number, mode: GameMode) => void;
+  // Called by the game store, so rewards are granted once per event and never from a stale render
+  recordPlacement: (mode: GameMode, stats: PlacementStats) => void;
+  recordGameResult: (mode: GameMode, score: number) => { isNewBest: boolean };
 }
 
 const STORAGE_KEY = 'block_puzzle_blast_player';
@@ -150,22 +174,10 @@ function buildAchievements(): Achievement[] {
   }));
 }
 
-function getTodayStr(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 function getWeekNumber(): number {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 1);
   return Math.ceil(((now.getTime() - start.getTime()) / 86400000 + start.getDay() + 1) / 7);
-}
-
-function isYesterday(dateStr: string): boolean {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-  return dateStr === yStr;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -344,29 +356,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   addZenLines: (lines) => {
     set((state) => ({ zenLinesCleared: state.zenLinesCleared + lines }));
+    // Also saves: nothing else saves during a zen session
+    get().checkAchievements();
   },
 
   canClaimDailyReward: () => {
     const { lastDailyReward } = get();
     if (!lastDailyReward) return true;
-    return lastDailyReward !== getTodayStr();
+    return lastDailyReward !== getTodayKey();
   },
 
   getDailyRewardDay: () => {
-    const { dailyStreak } = get();
-    return (dailyStreak % 7) + 1;
+    const { lastDailyReward, dailyStreak } = get();
+    return getDailyRewardIndex(lastDailyReward, dailyStreak) + 1;
   },
 
   claimDailyReward: () => {
     if (!get().canClaimDailyReward()) return false;
     const state = get();
-    const today = getTodayStr();
+    const today = getTodayKey();
 
-    // Check if streak continues (claimed yesterday) or resets
-    const streakContinues = state.lastDailyReward && isYesterday(state.lastDailyReward);
+    // The streak goes on if the last claim was yesterday, otherwise it starts over at day 1
+    const streakContinues = state.lastDailyReward === getYesterdayKey();
     const newStreak = streakContinues ? state.dailyStreak + 1 : 1;
-    const rewardDay = ((newStreak - 1) % 7);
-    const reward = DAILY_REWARDS[rewardDay];
+    const reward = DAILY_REWARDS[getDailyRewardIndex(state.lastDailyReward, state.dailyStreak)];
 
     const updates: Partial<PlayerState> = {
       coins: state.coins + reward.coins,
@@ -469,7 +482,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   hasDailyChallengeRewardToday: () => {
-    return get().lastDailyChallengeReward === getTodayStr();
+    return get().lastDailyChallengeReward === getTodayKey();
   },
 
   // The daily challenge can be replayed, but only the first success of the day is rewarded
@@ -477,7 +490,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (get().hasDailyChallengeRewardToday()) return false;
     set((state) => ({
       dailyChallengesCompleted: state.dailyChallengesCompleted + 1,
-      lastDailyChallengeReward: getTodayStr(),
+      lastDailyChallengeReward: getTodayKey(),
       coins: state.coins + DAILY_CHALLENGE_COINS,
     }));
     get().addXP(XP_DAILY_BONUS);
@@ -583,7 +596,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   refreshMissions: () => {
     const state = get();
-    const today = getTodayStr();
+    const today = getTodayKey();
     const week = getWeekNumber();
 
     const updates: Partial<PlayerState> = {};
@@ -619,8 +632,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   updateMissionProgress: (key, amount) => {
+    // The app can stay in memory past midnight: progress must go to the current day's missions
+    get().refreshMissions();
     const state = get();
-    const allDaily = [...(getDailyMissions(state.dailyMissionsDate || getTodayStr()))];
+    const allDaily = [...(getDailyMissions(state.dailyMissionsDate || getTodayKey()))];
     const allWeekly = [...getWeeklyMissions(state.weeklyMissionsWeek || getWeekNumber())];
 
     let dailyChanged = false;
@@ -654,7 +669,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   claimMission: (missionId, type) => {
     const state = get();
-    const allDaily = getDailyMissions(state.dailyMissionsDate || getTodayStr());
+    const allDaily = getDailyMissions(state.dailyMissionsDate || getTodayKey());
     const allWeekly = getWeeklyMissions(state.weeklyMissionsWeek || getWeekNumber());
 
     if (type === 'daily') {
@@ -733,12 +748,54 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   addLeaderboardEntry: (score, mode) => {
     const state = get();
-    const today = getTodayStr();
-    const entry: LeaderboardEntry = { score, date: today, mode };
-    const updated = [...state.leaderboard, entry]
+    const entry: LeaderboardEntry = { score, date: getTodayKey(), mode };
+    const modeEntries = [...state.leaderboard.filter((e) => e.mode === mode), entry]
       .sort((a, b) => b.score - a.score)
-      .slice(0, 30); // Keep top 30 across all modes
-    set({ leaderboard: updated });
+      .slice(0, LEADERBOARD_SIZE_PER_MODE);
+    set({ leaderboard: [...state.leaderboard.filter((e) => e.mode !== mode), ...modeEntries] });
     debouncedSave(() => get().saveData());
+  },
+
+  recordPlacement: (mode, { linesCleared, points, coinsEarned, streak }) => {
+    const player = get();
+
+    // Zen only feeds its own line counter; daily only counts lines (no coins: it has its own reward)
+    if (mode === 'zen') {
+      if (linesCleared > 0) player.addZenLines(linesCleared);
+      return;
+    }
+    if (mode === 'daily') {
+      if (linesCleared > 0) player.addLinesCleared(linesCleared);
+      return;
+    }
+
+    if (coinsEarned > 0) player.addCoins(coinsEarned);
+    if (points > 0) player.addScoreAccumulated(points);
+    if (linesCleared > 0) {
+      player.addLinesCleared(linesCleared);
+      player.updateMaxComboLines(linesCleared);
+      if (linesCleared >= 2) player.incrementComboCount();
+    }
+    if (streak > 0) player.updateMaxStreak(streak);
+    player.incrementPiecesPlaced();
+  },
+
+  recordGameResult: (mode, score) => {
+    const player = get();
+    let isNewBest = false;
+
+    if (mode === 'classic' || mode === 'blitz') {
+      // Read before updateBestScore, which raises the best score to this one
+      isNewBest = score > (mode === 'blitz' ? player.bestScoreBlitz : player.bestScore);
+      player.updateBestScore(score, mode);
+      player.addScoreXP(score, mode);
+      player.addLeaderboardEntry(score, mode);
+    } else if (mode === 'daily') {
+      // Daily results are ranked by lines cleared, the challenge's objective
+      player.addLeaderboardEntry(score, mode);
+    }
+
+    get().saveData();
+    return { isNewBest };
   },
 }));

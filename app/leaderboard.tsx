@@ -67,7 +67,12 @@ export default function LeaderboardScreen() {
               {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
             </Text>
             <View style={styles.scoreInfo}>
-              <Text style={styles.scoreValue}>{entry.score.toLocaleString()}</Text>
+              <Text style={styles.scoreValue}>
+                {/* Daily results are ranked by lines cleared, the challenge's objective */}
+                {entry.mode === 'daily'
+                  ? t('leaderboard.lines', { count: entry.score })
+                  : entry.score.toLocaleString()}
+              </Text>
               <Text style={styles.scoreDate}>{entry.date}</Text>
             </View>
           </View>
