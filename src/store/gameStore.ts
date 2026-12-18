@@ -203,6 +203,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       const gamePiece = currentPieces[pieceIndex];
       if (!gamePiece || gamePiece.placed) return false;
 
+      // A drag can end after the game did (blitz time out): its result is already recorded
+      if (get().isGameOver) return false;
+
       // Daily: check moves remaining
       if (mode === 'daily' && dailyMovesLeft <= 0) return false;
 

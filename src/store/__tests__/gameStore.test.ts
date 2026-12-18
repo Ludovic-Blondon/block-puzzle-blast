@@ -207,6 +207,20 @@ describe('gameStore', () => {
       expect(usePlayerStore.getState().leaderboard[0].mode).toBe('blitz');
     });
 
+    it('ignores a piece dropped after the blitz timer ran out', () => {
+      useGameStore.getState().startNewGame('blitz');
+      playOneMove();
+      useGameStore.setState({ timeRemaining: 1 });
+      useGameStore.getState().tickTimer();
+
+      useGameStore.setState({ grid: gridOneCellFromLine() });
+      expect(useGameStore.getState().tryPlacePiece(1, 0, 0)).toBe(false);
+      expect(useGameStore.getState().score).toBe(0);
+      expect(usePlayerStore.getState().leaderboard).toEqual([
+        { score: 0, date: '2026-12-18', mode: 'blitz' },
+      ]);
+    });
+
     it('pauses and resumes the blitz timer', () => {
       useGameStore.getState().startNewGame('blitz');
       useGameStore.getState().setTimerPaused(true);
