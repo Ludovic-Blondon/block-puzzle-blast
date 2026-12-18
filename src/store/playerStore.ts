@@ -32,6 +32,12 @@ export interface MissionProgress {
   claimed: boolean;
 }
 
+export interface AchievementToastData {
+  id: string;
+  name: string;
+  tier: 'bronze' | 'silver' | 'gold';
+}
+
 interface LeaderboardEntry {
   score: number;
   date: string;
@@ -95,7 +101,8 @@ interface PlayerState {
 
   // Achievements
   achievements: Achievement[];
-  pendingAchievementToast: { id: string; name: string; tier: 'bronze' | 'silver' | 'gold' } | null;
+  // Unlocked achievements waiting to be shown, oldest first: the root layout shows them one by one
+  achievementToasts: AchievementToastData[];
 
   // Themes
   ownedThemes: string[];
@@ -206,7 +213,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   missionsCompleted: 0,
   powerUps: { bomb: 0, clearLine: 0, rotate: 0 },
   achievements: buildAchievements(),
-  pendingAchievementToast: null,
+  achievementToasts: [],
   ownedThemes: ['default'],
   activeTheme: 'default',
   hasCompletedTutorial: false,
@@ -501,15 +508,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   checkAchievements: () => {
     const state = get();
     const achievements = [...state.achievements];
-    let changed = false;
-    let lastUnlocked: { id: string; name: string; tier: 'bronze' | 'silver' | 'gold' } | null = null;
+    const unlocked: AchievementToastData[] = [];
 
     const unlock = (id: string) => {
       const idx = achievements.findIndex((x) => x.id === id);
       if (idx !== -1 && !achievements[idx].unlocked) {
         achievements[idx] = { ...achievements[idx], unlocked: true, unlockedAt: Date.now() };
-        lastUnlocked = { id, name: achievements[idx].name, tier: achievements[idx].tier || 'bronze' };
-        changed = true;
+        unlocked.push({ id, name: achievements[idx].name, tier: achievements[idx].tier || 'bronze' });
       }
     };
 
@@ -584,14 +589,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (state.missionsCompleted >= 1) unlock('mission_first');
     if (state.missionsCompleted >= 10) unlock('mission_10');
 
-    if (changed) {
-      set({ achievements, pendingAchievementToast: lastUnlocked });
+    if (unlocked.length > 0) {
+      set({ achievements, achievementToasts: [...state.achievementToasts, ...unlocked] });
     }
     debouncedSave(() => get().saveData());
   },
 
   dismissAchievementToast: () => {
-    set({ pendingAchievementToast: null });
+    set((state) => ({ achievementToasts: state.achievementToasts.slice(1) }));
   },
 
   refreshMissions: () => {

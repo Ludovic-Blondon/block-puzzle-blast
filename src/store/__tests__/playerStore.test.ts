@@ -85,6 +85,21 @@ describe('playerStore', () => {
     });
   });
 
+  describe('achievement toasts', () => {
+    it('queues every achievement unlocked at once and shows them in order', () => {
+      // Used to keep only the last one: the first achievement was never shown
+      usePlayerStore.setState({ gamesPlayed: 10 });
+      usePlayerStore.getState().checkAchievements();
+      expect(usePlayerStore.getState().achievementToasts.map((a) => a.id)).toEqual([
+        'first_game',
+        'games_10',
+      ]);
+
+      usePlayerStore.getState().dismissAchievementToast();
+      expect(usePlayerStore.getState().achievementToasts.map((a) => a.id)).toEqual(['games_10']);
+    });
+  });
+
   describe('recordPlacement', () => {
     it('grants coins and stats in classic', () => {
       usePlayerStore

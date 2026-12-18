@@ -21,7 +21,6 @@ import StuckBanner from '../src/components/StuckBanner';
 import BlitzTimer from '../src/components/BlitzTimer';
 import ScreenShake from '../src/components/effects/ScreenShake';
 import ScoreFlyUp from '../src/components/effects/ScoreFlyUp';
-import AchievementToast from '../src/components/effects/AchievementToast';
 import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
 import { PowerUpType } from '../src/constants/config';
 import { soundManager } from '../src/audio/SoundManager';
@@ -46,8 +45,7 @@ export default function BlitzScreen() {
   } = useGameStore();
 
   const {
-    coins, bestScoreBlitz, powerUps, pendingAchievementToast,
-    usePowerUp, dismissAchievementToast,
+    coins, bestScoreBlitz, powerUps, usePowerUp,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
@@ -191,10 +189,6 @@ export default function BlitzScreen() {
       colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
-      {pendingAchievementToast && (
-        <AchievementToast name={t('achievements_data.' + pendingAchievementToast.id, { defaultValue: pendingAchievementToast.name })} tier={pendingAchievementToast.tier} visible onDone={dismissAchievementToast} />
-      )}
-
       <View style={styles.topBar}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('game.close')}>
           <Text style={styles.backText}>✕</Text>
