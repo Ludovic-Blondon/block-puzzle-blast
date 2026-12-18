@@ -10,7 +10,8 @@ interface BlitzTimerProps {
 export default function BlitzTimer({ timeRemaining }: BlitzTimerProps) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const isUrgent = timeRemaining <= 10;
-  const progress = timeRemaining / BLITZ_DURATION;
+  // Combo time bonuses can push the time past the starting duration: the bar stays full
+  const progress = Math.min(Math.max(timeRemaining / BLITZ_DURATION, 0), 1);
 
   useEffect(() => {
     if (isUrgent && timeRemaining > 0) {
@@ -34,7 +35,7 @@ export default function BlitzTimer({ timeRemaining }: BlitzTimerProps) {
           style={[
             styles.barFill,
             {
-              width: `${Math.max(progress * 100, 0)}%`,
+              width: `${progress * 100}%`,
               backgroundColor: isUrgent ? COLORS.danger : COLORS.accent,
             },
           ]}
