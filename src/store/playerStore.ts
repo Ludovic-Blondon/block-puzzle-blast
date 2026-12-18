@@ -160,6 +160,14 @@ interface PlayerState {
 }
 
 const STORAGE_KEY = 'block_puzzle_blast_player';
+// Where a save that could not be parsed is kept, so the next save never destroys it
+const CORRUPT_SAVE_KEY = 'block_puzzle_blast_player_corrupt';
+// Version of the saved format, written with every save. When the format changes, bump it and convert
+// older saves in fromSave (saves from before versioning have none).
+const SAVE_VERSION = 1;
+
+// Set when the save on disk could not be read: saving now would replace it with defaults
+let saveBlocked = false;
 
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 function debouncedSave(saveFn: () => Promise<void>) {
@@ -179,6 +187,56 @@ function buildAchievements(): Achievement[] {
     tier: def.tier,
     secret: def.secret,
   }));
+}
+
+// Reads a parsed save into the store's fields. Throws on a save that is not one, so the caller
+// keeps it aside rather than saving defaults over it.
+function fromSave(parsed: unknown): Partial<PlayerState> {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Not a player save');
+  }
+  // Convert saves older than SAVE_VERSION here when the format changes
+  const save = parsed as Record<string, any>;
+
+  // Merge saved achievements with current definitions (to add new ones)
+  const savedAchievements: Achievement[] = Array.isArray(save.achievements) ? save.achievements : [];
+  const mergedAchievements = buildAchievements().map((def) => {
+    const saved = savedAchievements.find((a: Achievement) => a.id === def.id);
+    return saved ? { ...def, unlocked: saved.unlocked, unlockedAt: saved.unlockedAt } : def;
+  });
+
+  return {
+    coins: save.coins ?? 0,
+    bestScore: save.bestScore ?? 0,
+    bestScoreBlitz: save.bestScoreBlitz ?? 0,
+    gamesPlayed: save.gamesPlayed ?? 0,
+    totalLinesCleared: save.totalLinesCleared ?? 0,
+    maxComboLines: save.maxComboLines ?? 0,
+    maxStreak: save.maxStreak ?? 0,
+    totalPiecesPlaced: save.totalPiecesPlaced ?? 0,
+    totalPowerUpsUsed: save.totalPowerUpsUsed ?? 0,
+    totalComboCount: save.totalComboCount ?? 0,
+    totalScoreAccumulated: save.totalScoreAccumulated ?? 0,
+    dailyChallengesCompleted: save.dailyChallengesCompleted ?? 0,
+    lastDailyChallengeReward: save.lastDailyChallengeReward ?? null,
+    zenLinesCleared: save.zenLinesCleared ?? 0,
+    xp: save.xp ?? 0,
+    lastDailyReward: save.lastDailyReward ?? null,
+    dailyRewardsClaimed: save.dailyRewardsClaimed ?? 0,
+    dailyStreak: save.dailyStreak ?? 0,
+    dailyMissionsDate: save.dailyMissionsDate ?? null,
+    dailyMissions: save.dailyMissions ?? [],
+    weeklyMissionsWeek: save.weeklyMissionsWeek ?? 0,
+    weeklyMissions: save.weeklyMissions ?? [],
+    missionsCompleted: save.missionsCompleted ?? 0,
+    powerUps: save.powerUps ?? { bomb: 0, clearLine: 0, rotate: 0 },
+    achievements: mergedAchievements,
+    ownedThemes: save.ownedThemes ?? ['default'],
+    activeTheme: save.activeTheme ?? 'default',
+    hasCompletedTutorial: save.hasCompletedTutorial ?? false,
+    soundEnabled: save.soundEnabled ?? true,
+    leaderboard: save.leaderboard ?? [],
+  };
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -216,69 +274,40 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   loaded: false,
 
   loadData: async () => {
+    let data: string | null = null;
     try {
-      const data = await AsyncStorage.getItem(STORAGE_KEY);
-      if (data) {
-        const parsed = JSON.parse(data);
-
-        // Merge saved achievements with current definitions (to add new ones)
-        const savedAchievements: Achievement[] = parsed.achievements || [];
-        const mergedAchievements = buildAchievements().map((def) => {
-          const saved = savedAchievements.find((a: Achievement) => a.id === def.id);
-          return saved ? { ...def, unlocked: saved.unlocked, unlockedAt: saved.unlockedAt } : def;
-        });
-
-        set({
-          coins: parsed.coins ?? 0,
-          bestScore: parsed.bestScore ?? 0,
-          bestScoreBlitz: parsed.bestScoreBlitz ?? 0,
-          gamesPlayed: parsed.gamesPlayed ?? 0,
-          totalLinesCleared: parsed.totalLinesCleared ?? 0,
-          maxComboLines: parsed.maxComboLines ?? 0,
-          maxStreak: parsed.maxStreak ?? 0,
-          totalPiecesPlaced: parsed.totalPiecesPlaced ?? 0,
-          totalPowerUpsUsed: parsed.totalPowerUpsUsed ?? 0,
-          totalComboCount: parsed.totalComboCount ?? 0,
-          totalScoreAccumulated: parsed.totalScoreAccumulated ?? 0,
-          dailyChallengesCompleted: parsed.dailyChallengesCompleted ?? 0,
-          lastDailyChallengeReward: parsed.lastDailyChallengeReward ?? null,
-          zenLinesCleared: parsed.zenLinesCleared ?? 0,
-          xp: parsed.xp ?? 0,
-          lastDailyReward: parsed.lastDailyReward ?? null,
-          dailyRewardsClaimed: parsed.dailyRewardsClaimed ?? 0,
-          dailyStreak: parsed.dailyStreak ?? 0,
-          dailyMissionsDate: parsed.dailyMissionsDate ?? null,
-          dailyMissions: parsed.dailyMissions ?? [],
-          weeklyMissionsWeek: parsed.weeklyMissionsWeek ?? 0,
-          weeklyMissions: parsed.weeklyMissions ?? [],
-          missionsCompleted: parsed.missionsCompleted ?? 0,
-          powerUps: parsed.powerUps ?? { bomb: 0, clearLine: 0, rotate: 0 },
-          achievements: mergedAchievements,
-          ownedThemes: parsed.ownedThemes ?? ['default'],
-          activeTheme: parsed.activeTheme ?? 'default',
-          hasCompletedTutorial: parsed.hasCompletedTutorial ?? false,
-          soundEnabled: parsed.soundEnabled ?? true,
-          leaderboard: parsed.leaderboard ?? [],
-          loaded: true,
-        });
-
-        // Refresh missions after load
-        get().refreshMissions();
-      } else {
-        set({ loaded: true });
-        get().refreshMissions();
-      }
+      data = await AsyncStorage.getItem(STORAGE_KEY);
     } catch {
-      set({ loaded: true });
+      // Storage could not be read this time: play on defaults, without saving them over the save
+      saveBlocked = true;
     }
+
+    if (data) {
+      try {
+        set(fromSave(JSON.parse(data)));
+      } catch {
+        // Corrupt save: keep a copy before the next save replaces it, or keep it in place if the
+        // copy fails
+        try {
+          await AsyncStorage.setItem(CORRUPT_SAVE_KEY, data);
+        } catch {
+          saveBlocked = true;
+        }
+      }
+    }
+
+    set({ loaded: true });
+    get().refreshMissions();
   },
 
   saveData: async () => {
+    if (saveBlocked) return;
     const s = get();
     try {
       await AsyncStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          version: SAVE_VERSION,
           coins: s.coins,
           bestScore: s.bestScore,
           bestScoreBlitz: s.bestScoreBlitz,
