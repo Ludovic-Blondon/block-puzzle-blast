@@ -115,6 +115,22 @@ describe('playerStore', () => {
       expect(state.totalPiecesPlaced).toBe(1);
     });
 
+    it('counts daily pieces, combos and streaks, without coins or points', () => {
+      // Daily used to count lines only
+      usePlayerStore
+        .getState()
+        .recordPlacement('daily', { linesCleared: 2, points: 300, coinsEarned: 4, streak: 1 });
+
+      const state = usePlayerStore.getState();
+      expect(state.totalLinesCleared).toBe(2);
+      expect(state.maxComboLines).toBe(2);
+      expect(state.totalComboCount).toBe(1);
+      expect(state.maxStreak).toBe(1);
+      expect(state.totalPiecesPlaced).toBe(1);
+      expect(state.coins).toBe(0);
+      expect(state.totalScoreAccumulated).toBe(0);
+    });
+
     it('only counts zen lines in zen', () => {
       usePlayerStore
         .getState()

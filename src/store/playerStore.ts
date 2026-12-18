@@ -764,18 +764,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   recordPlacement: (mode, { linesCleared, points, coinsEarned, streak }) => {
     const player = get();
 
-    // Zen only feeds its own line counter; daily only counts lines (no coins: it has its own reward)
+    // Zen, the endless relaxed mode, only feeds its own line counter: no missions or achievements
+    // to farm there
     if (mode === 'zen') {
       if (linesCleared > 0) player.addZenLines(linesCleared);
       return;
     }
-    if (mode === 'daily') {
-      if (linesCleared > 0) player.addLinesCleared(linesCleared);
-      return;
-    }
 
-    if (coinsEarned > 0) player.addCoins(coinsEarned);
-    if (points > 0) player.addScoreAccumulated(points);
+    // Daily shows no score and has its own reward: no coins or points, but its moves count like
+    // any other game's
+    if (mode !== 'daily') {
+      if (coinsEarned > 0) player.addCoins(coinsEarned);
+      if (points > 0) player.addScoreAccumulated(points);
+    }
     if (linesCleared > 0) {
       player.addLinesCleared(linesCleared);
       player.updateMaxComboLines(linesCleared);
