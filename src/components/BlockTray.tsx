@@ -86,8 +86,13 @@ function DraggablePiece({
         Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start();
         Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
 
-        if (Math.abs(gestureState.dx) < TAP_THRESHOLD && Math.abs(gestureState.dy) < TAP_THRESHOLD && onPieceTapRef.current) {
+        const isTap = Math.abs(gestureState.dx) < TAP_THRESHOLD && Math.abs(gestureState.dy) < TAP_THRESHOLD;
+        if (isTap && onPieceTapRef.current) {
           onPieceTapRef.current(index);
+        } else if (isTap) {
+          // Not a drop: the lifted piece sits just above the tray, so where the tray touches the grid
+          // (zen, daily) a tap would otherwise place it on the bottom rows
+          onDragCancelRef.current?.(index);
         } else {
           const offset = dragOffsetY.current || -80;
           onDragEndRef.current?.(index, evt.nativeEvent.pageX, evt.nativeEvent.pageY + offset);
