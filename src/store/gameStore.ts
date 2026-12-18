@@ -13,6 +13,8 @@ import { calculateScore, ScoreResult } from '../game/scoring';
 import { BLOCK_COLORS } from '../utils/colors';
 import { applyBomb, applyClearRow, rotatePiece } from '../game/powerups';
 import { GameMode, GRID_SIZE, BLITZ_DURATION, BLITZ_COMBO_TIME_BONUS, LEVEL_THRESHOLD } from '../constants/config';
+import { usePlayerStore } from './playerStore';
+import { getTodayKey } from '../utils/date';
 
 export interface GamePiece {
   piece: PieceShape;
@@ -30,6 +32,15 @@ interface GameState {
   isStuck: boolean;
   lastClearResult: ClearResult | null;
   lastScoreResult: ScoreResult | null;
+  // Increments on every line clear, so the board replays its clear animation each time
+  clearId: number;
+  movesPlayed: number;
+  // Coins earned during this game (classic & blitz), shown on the game over screen
+  sessionCoins: number;
+  // Set when the game ends: the best score is already updated by then
+  isNewBest: boolean;
+  // Guards against granting the end-of-game rewards twice (game over, then quit)
+  resultRecorded: boolean;
 
   // Game mode
   mode: GameMode;
@@ -51,12 +62,18 @@ interface GameState {
   dailyMovesLeft: number;
   dailyObjective: number;
   dailyLinesCleared: number;
+  dailyCompleted: boolean;
+  // Whether this run earned the daily reward (only the first success of the day does)
+  dailyRewarded: boolean;
 
   // Actions
   startNewGame: (mode?: GameMode) => void;
   tryPlacePiece: (pieceIndex: number, row: number, col: number) => boolean;
   checkGameOver: () => void;
   endGame: () => void;
+  // Leaving mid-game: records the result like a game over, without showing the game over screen
+  quitGame: () => void;
+  setTimerPaused: (paused: boolean) => void;
   applyBombToGrid: (row: number, col: number) => void;
   applyClearLineToGrid: (row: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
@@ -82,13 +99,30 @@ function generateSeededPieces(seed: string, index: number): GamePiece[] {
   }));
 }
 
-function getDailySeed(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 // Lock to prevent concurrent tryPlacePiece calls
 let placementLock = false;
+
+// Grants the end-of-game rewards (best score, XP, leaderboard) once per game and returns the state to
+// apply in the same update. Zen has no end, and a game left before any move has nothing to record.
+function recordResult(): Partial<GameState> {
+  const { resultRecorded, movesPlayed, mode, score, dailyLinesCleared } = useGameStore.getState();
+  if (resultRecorded || mode === 'zen' || movesPlayed === 0) return {};
+  const { isNewBest } = usePlayerStore
+    .getState()
+    .recordGameResult(mode, mode === 'daily' ? dailyLinesCleared : score);
+  return { resultRecorded: true, isNewBest };
+}
+
+function finishGame(extra: Partial<GameState> = {}) {
+  if (useGameStore.getState().isGameOver) return;
+  useGameStore.setState({
+    ...extra,
+    ...recordResult(),
+    isGameOver: true,
+    isStuck: false,
+    timerRunning: false,
+  });
+}
 
 export const useGameStore = create<GameState>((set, get) => ({
   grid: createEmptyGrid(),
@@ -99,6 +133,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   isStuck: false,
   lastClearResult: null,
   lastScoreResult: null,
+  clearId: 0,
+  movesPlayed: 0,
+  sessionCoins: 0,
+  isNewBest: false,
+  resultRecorded: false,
 
   mode: 'classic',
   level: 1,
@@ -109,14 +148,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   zenLinesCleared: 0,
 
-  dailySeed: getDailySeed(),
+  dailySeed: getTodayKey(),
   dailySetIndex: 0,
   dailyMovesLeft: 15,
   dailyObjective: 8,
   dailyLinesCleared: 0,
+  dailyCompleted: false,
+  dailyRewarded: false,
 
   startNewGame: (mode = 'classic') => {
-    const seed = getDailySeed();
+    const seed = getTodayKey();
     const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces();
 
     set({
@@ -128,6 +169,10 @@ export const useGameStore = create<GameState>((set, get) => ({
       isStuck: false,
       lastClearResult: null,
       lastScoreResult: null,
+      movesPlayed: 0,
+      sessionCoins: 0,
+      isNewBest: false,
+      resultRecorded: false,
       mode,
       level: 1,
       lastLevel: 1,
@@ -139,7 +184,10 @@ export const useGameStore = create<GameState>((set, get) => ({
       dailyMovesLeft: 15,
       dailyObjective: 8,
       dailyLinesCleared: 0,
+      dailyCompleted: false,
+      dailyRewarded: false,
     });
+    usePlayerStore.getState().incrementGamesPlayed();
   },
 
   tryPlacePiece: (pieceIndex: number, row: number, col: number) => {
@@ -147,7 +195,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     placementLock = true;
 
     try {
-      const { grid, currentPieces, score, streak, mode, dailyMovesLeft, dailyLinesCleared, dailySeed, dailySetIndex, zenLinesCleared } = get();
+      const {
+        grid, currentPieces, score, streak, mode, movesPlayed, clearId, sessionCoins,
+        dailyMovesLeft, dailyLinesCleared, dailyObjective, dailyCompleted, dailySeed, dailySetIndex,
+        zenLinesCleared,
+      } = get();
       const gamePiece = currentPieces[pieceIndex];
       if (!gamePiece || gamePiece.placed) return false;
 
@@ -204,23 +256,45 @@ export const useGameStore = create<GameState>((set, get) => ({
         lastClearResult: clearResult,
         lastScoreResult: scoreResult,
         level: newLevel,
+        movesPlayed: movesPlayed + 1,
       };
+
+      if (clearResult.linesCleared > 0) {
+        updates.clearId = clearId + 1;
+      }
+
+      if (mode === 'classic' || mode === 'blitz') {
+        updates.sessionCoins = sessionCoins + scoreResult.coinsEarned;
+      }
 
       if (mode === 'blitz' && timeBonus > 0) {
         updates.timeRemaining = get().timeRemaining + timeBonus;
       }
 
+      let dailyObjectiveReached = false;
       if (mode === 'daily') {
         updates.dailyMovesLeft = dailyMovesLeft - 1;
         updates.dailyLinesCleared = dailyLinesCleared + clearResult.linesCleared;
         updates.dailySetIndex = nextDailySetIndex;
+        dailyObjectiveReached = !dailyCompleted && updates.dailyLinesCleared >= dailyObjective;
       }
 
       if (mode === 'zen') {
         updates.zenLinesCleared = zenLinesCleared + clearResult.linesCleared;
       }
 
-      set(updates as any);
+      set(updates);
+
+      const player = usePlayerStore.getState();
+      player.recordPlacement(mode, {
+        linesCleared: clearResult.linesCleared,
+        points: scoreResult.points,
+        coinsEarned: scoreResult.coinsEarned,
+        streak: newStreak,
+      });
+      if (dailyObjectiveReached) {
+        set({ dailyCompleted: true, dailyRewarded: player.claimDailyChallengeReward() });
+      }
 
       // Check game over after state update (synchronously, so no render sees a stale stuck state)
       get().checkGameOver();
@@ -248,15 +322,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     // Daily mode: game over when no moves left, or when no piece fits (no power-ups in this mode)
     if (mode === 'daily') {
-      if (dailyMovesLeft <= 0 || stuck) {
-        set({ isGameOver: true });
-      }
+      if (dailyMovesLeft <= 0 || stuck) finishGame();
       return;
     }
 
     // Blitz mode: game over when time runs out (handled by tickTimer)
     if (mode === 'blitz' && timeRemaining <= 0) {
-      set({ isGameOver: true, isStuck: false, timerRunning: false });
+      finishGame();
       return;
     }
 
@@ -265,8 +337,18 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   endGame: () => {
+    finishGame();
+  },
+
+  quitGame: () => {
     if (get().isGameOver) return;
-    set({ isGameOver: true, isStuck: false, timerRunning: false });
+    set({ ...recordResult(), timerRunning: false });
+  },
+
+  setTimerPaused: (paused) => {
+    const { mode, isGameOver, timeRemaining } = get();
+    if (mode !== 'blitz' || isGameOver || timeRemaining <= 0) return;
+    set({ timerRunning: !paused });
   },
 
   applyBombToGrid: (row, col) => {
@@ -301,7 +383,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const newTime = timeRemaining - 1;
     if (newTime <= 0) {
-      set({ timeRemaining: 0, isGameOver: true, timerRunning: false });
+      finishGame({ timeRemaining: 0 });
     } else {
       set({ timeRemaining: newTime });
     }

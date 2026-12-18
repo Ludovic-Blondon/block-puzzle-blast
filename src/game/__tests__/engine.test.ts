@@ -147,6 +147,18 @@ describe('clearLines', () => {
     expect(result.cellsCleared).toBe(GRID_SIZE + GRID_SIZE - 1);
   });
 
+  it('reports each cleared cell once with its color, for the clear animation', () => {
+    let grid = fillRow(createEmptyGrid(), 3);
+    grid = fillCol(grid, 5);
+    grid[3][0] = 7;
+    const result = clearLines(grid);
+
+    expect(result.clearedCells).toHaveLength(result.cellsCleared);
+    expect(result.clearedCells).toContainEqual({ row: 3, col: 0, colorIndex: 7 });
+    const crossing = result.clearedCells.filter((c) => c.row === 3 && c.col === 5);
+    expect(crossing).toHaveLength(1);
+  });
+
   it('returns original grid when no lines', () => {
     const grid = createEmptyGrid();
     const result = clearLines(grid);

@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated, ScrollView, Linking } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Animated, ScrollView, Linking, AppState } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../src/store/playerStore';
+import { useGameStore } from '../src/store/gameStore';
 import { COLORS } from '../src/utils/colors';
 import { MODE_CONFIGS, GameMode, getLevelForXP, PRIVACY_POLICY_URL } from '../src/constants/config';
 import DailyReward from '../src/components/DailyReward';
@@ -23,6 +24,7 @@ export default function HomeScreen() {
     loaded,
     canClaimDailyReward,
     claimDailyReward,
+    refreshMissions,
     hasCompletedTutorial,
     soundEnabled,
     setSoundEnabled,
@@ -49,11 +51,30 @@ export default function HomeScreen() {
     }).start();
   }, []);
 
-  useEffect(() => {
-    if (loaded && canClaimDailyReward()) {
-      setTimeout(() => setShowDailyReward(true), 500);
-    }
-  }, [loaded]);
+  // The app can stay in memory for days: check for a new day (missions, daily reward) whenever this
+  // screen is shown again and whenever the app comes back to the foreground. Leaving the screen
+  // cancels the pending reward popup, so it never opens over the tutorial or a game.
+  useFocusEffect(
+    useCallback(() => {
+      if (!loaded) return;
+      let rewardTimer: ReturnType<typeof setTimeout> | undefined;
+      const checkNewDay = () => {
+        refreshMissions();
+        if (canClaimDailyReward()) {
+          clearTimeout(rewardTimer);
+          rewardTimer = setTimeout(() => setShowDailyReward(true), 500);
+        }
+      };
+      checkNewDay();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') checkNewDay();
+      });
+      return () => {
+        subscription.remove();
+        clearTimeout(rewardTimer);
+      };
+    }, [loaded])
+  );
 
   // Auto-redirect to tutorial on first launch
   useEffect(() => {
@@ -64,6 +85,9 @@ export default function HomeScreen() {
 
   const handlePlayMode = (mode: GameMode) => {
     hapticMedium();
+    // Start before navigating so the game screen's first render already shows the new game, never
+    // the previous one (which would replay its rewards)
+    useGameStore.getState().startNewGame(mode);
     if (mode === 'classic') router.push('/game');
     else if (mode === 'blitz') router.push('/blitz');
     else if (mode === 'zen') router.push('/zen');

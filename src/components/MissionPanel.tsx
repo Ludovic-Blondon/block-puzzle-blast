@@ -5,11 +5,7 @@ import { COLORS } from '../utils/colors';
 import { usePlayerStore, MissionProgress } from '../store/playerStore';
 import { getDailyMissions, getWeeklyMissions } from '../constants/missions';
 import { hapticSuccess } from '../utils/haptics';
-
-function getTodayStr(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
+import { getTodayKey } from '../utils/date';
 
 export default function MissionPanel() {
   const { t } = useTranslation();
@@ -21,7 +17,7 @@ export default function MissionPanel() {
     claimMission,
   } = usePlayerStore();
 
-  const dailyDefs = getDailyMissions(dailyMissionsDate || getTodayStr());
+  const dailyDefs = getDailyMissions(dailyMissionsDate || getTodayKey());
   const weeklyDefs = getWeeklyMissions(weeklyMissionsWeek || 0);
 
   const handleClaim = (id: string, type: 'daily' | 'weekly') => {

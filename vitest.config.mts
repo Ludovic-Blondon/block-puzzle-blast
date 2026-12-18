@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '../locales/i18n': fileURLToPath(new URL('./src/__mocks__/i18n.ts', import.meta.url)),
+      '@react-native-async-storage/async-storage': fileURLToPath(
+        new URL('./src/__mocks__/async-storage.ts', import.meta.url)
+      ),
     },
   },
 });

@@ -3,32 +3,37 @@ import { type HostInstance, View, StyleSheet, LayoutChangeEvent, Pressable, useW
 import { useTranslation } from 'react-i18next';
 import { GRID_SIZE, CELL_GAP } from '../constants/config';
 import { useTheme } from '../utils/ThemeContext';
-import { Grid as GridType } from '../game/engine';
+import { ClearedCell, Grid as GridType } from '../game/engine';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import Cell from './Cell';
 
 interface GridProps {
   grid: GridType;
   ghostCells?: { row: number; col: number }[];
   ghostValid?: boolean;
-  clearingRows?: number[];
-  clearingCols?: number[];
+  // Blocks removed by the last line clear, animated away on top of the (already cleared) grid
+  clearedCells?: ClearedCell[];
+  clearId?: number;
   onLayout?: (event: LayoutChangeEvent) => void;
   gridSize?: number;
   onCellPress?: (row: number, col: number) => void;
 }
 
+const NO_CLEARED_CELLS: ClearedCell[] = [];
+
 const Grid = forwardRef<HostInstance, GridProps>(function Grid({
   grid,
   ghostCells = [],
   ghostValid = false,
-  clearingRows = [],
-  clearingCols = [],
+  clearedCells = NO_CLEARED_CELLS,
+  clearId,
   onLayout,
   gridSize: externalGridSize,
   onCellPress,
 }, ref) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const { width: screenWidth } = useWindowDimensions();
   const gridContainerSize = externalGridSize || screenWidth - 32;
   const cellSize = (gridContainerSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE;
@@ -40,6 +45,14 @@ const Grid = forwardRef<HostInstance, GridProps>(function Grid({
     }
     return set;
   }, [ghostCells]);
+
+  const clearingColors = useMemo(() => {
+    const colors = new Map<string, number>();
+    for (const { row, col, colorIndex } of clearedCells) {
+      colors.set(`${row}-${col}`, colorIndex);
+    }
+    return colors;
+  }, [clearedCells]);
 
   return (
     <View
@@ -61,33 +74,29 @@ const Grid = forwardRef<HostInstance, GridProps>(function Grid({
           {row.map((cell, colIndex) => {
             const key = `${rowIndex}-${colIndex}`;
             const isGhost = ghostSet.has(key);
-            const isClearing =
-              clearingRows.includes(rowIndex) || clearingCols.includes(colIndex);
-
-            if (onCellPress) {
-              return (
-                <Pressable key={key} onPress={() => onCellPress(rowIndex, colIndex)}>
-                  <Cell
-                    colorIndex={isGhost && cell === 0 ? 0 : cell}
-                    size={cellSize}
-                    isGhost={isGhost && cell === 0}
-                    isGhostValid={ghostValid}
-                    isClearing={isClearing && cell !== 0}
-                  />
-                </Pressable>
-              );
-            }
-
-            return (
+            const clearingColor = clearingColors.get(key);
+            const cellElement = (
               <Cell
                 key={key}
                 colorIndex={isGhost && cell === 0 ? 0 : cell}
                 size={cellSize}
                 isGhost={isGhost && cell === 0}
                 isGhostValid={ghostValid}
-                isClearing={isClearing && cell !== 0}
+                clearingColor={clearingColor}
+                clearId={clearingColor ? clearId : undefined}
+                reduceMotion={clearingColor ? reduceMotion : undefined}
               />
             );
+
+            if (onCellPress) {
+              return (
+                <Pressable key={key} onPress={() => onCellPress(rowIndex, colIndex)}>
+                  {cellElement}
+                </Pressable>
+              );
+            }
+
+            return cellElement;
           })}
         </View>
       ))}

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, Modal, Animated } from 'react-native
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
 import { DAILY_REWARDS } from '../constants/config';
-import { usePlayerStore } from '../store/playerStore';
+import { usePlayerStore, getDailyRewardIndex } from '../store/playerStore';
 
 interface DailyRewardProps {
   visible: boolean;
@@ -14,7 +14,9 @@ export default function DailyReward({ visible, onClaim }: DailyRewardProps) {
   const { t } = useTranslation();
   const slideAnim = useRef(new Animated.Value(300)).current;
   const dailyStreak = usePlayerStore((s) => s.dailyStreak);
-  const currentDay = dailyStreak % 7; // 0-6, index into DAILY_REWARDS for the NEXT claim
+  const lastDailyReward = usePlayerStore((s) => s.lastDailyReward);
+  // 0-6, index into DAILY_REWARDS: back to day 1 when the streak is broken, as in claimDailyReward
+  const currentDay = getDailyRewardIndex(lastDailyReward, dailyStreak);
 
   useEffect(() => {
     if (visible) {
