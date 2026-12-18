@@ -31,7 +31,7 @@ export default React.memo(StuckBanner);
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     marginHorizontal: 16,
     marginVertical: 4,
     flexDirection: 'row',

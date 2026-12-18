@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, StyleSheet, PanResponder, Animated, PixelRatio } from 'react-native';
+import { type HostInstance, View, StyleSheet, PanResponder, Animated, PixelRatio } from 'react-native';
 import { GamePiece } from '../store/gameStore';
 import BlockPiece from './BlockPiece';
 import RotateSpin from './effects/RotateSpin';
@@ -46,7 +46,7 @@ function DraggablePiece({
 }) {
   const pan = useRef(new Animated.ValueXY()).current;
   const scale = useRef(new Animated.Value(1)).current;
-  const pieceViewRef = useRef<View>(null);
+  const pieceViewRef = useRef<HostInstance>(null);
   const dragOffsetY = useRef(0);
 
   // Store callbacks in refs to avoid stale closures in PanResponder

@@ -1,5 +1,5 @@
 import React, { useMemo, forwardRef } from 'react';
-import { View, StyleSheet, LayoutChangeEvent, Pressable, useWindowDimensions } from 'react-native';
+import { type HostInstance, View, StyleSheet, LayoutChangeEvent, Pressable, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { GRID_SIZE, CELL_GAP } from '../constants/config';
 import { useTheme } from '../utils/ThemeContext';
@@ -17,7 +17,7 @@ interface GridProps {
   onCellPress?: (row: number, col: number) => void;
 }
 
-const Grid = forwardRef<View, GridProps>(function Grid({
+const Grid = forwardRef<HostInstance, GridProps>(function Grid({
   grid,
   ghostCells = [],
   ghostValid = false,

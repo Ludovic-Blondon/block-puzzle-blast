@@ -24,7 +24,7 @@ Block Puzzle Blast is a strategic puzzle game where you place blocks on a 10x10 
 
 ## Tech Stack
 
-- **React Native** + **Expo SDK 55**
+- **React Native 0.88** + **Expo SDK 58**
 - **expo-router** — file-based navigation
 - **PanResponder** — drag & drop (RN core)
 - **Animated** — 60fps animations (RN core)
@@ -37,9 +37,10 @@ Block Puzzle Blast is a strategic puzzle game where you place blocks on a 10x10 
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.13+ or 24.3+ (odd-numbered releases are not supported)
 - npm or yarn
 - [Expo Go](https://expo.dev/go) app on your phone (for testing)
+- Xcode 26.4+ for iOS builds (iOS 16.4 minimum deployment target)
 
 ### Installation
 
