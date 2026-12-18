@@ -61,8 +61,9 @@ export function getDailyMissions(dateStr: string): MissionDefinition[] {
   return selected;
 }
 
-export function getWeeklyMissions(weekNumber: number): MissionDefinition[] {
-  const start = (weekNumber * 2) % WEEKLY_MISSIONS.length;
+// Any number that changes every week works, such as getWeekKey()
+export function getWeeklyMissions(week: number): MissionDefinition[] {
+  const start = (week * 2) % WEEKLY_MISSIONS.length;
   return [
     WEEKLY_MISSIONS[start % WEEKLY_MISSIONS.length],
     WEEKLY_MISSIONS[(start + 1) % WEEKLY_MISSIONS.length],

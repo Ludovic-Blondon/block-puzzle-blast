@@ -85,6 +85,19 @@ describe('playerStore', () => {
     });
   });
 
+  describe('weekly missions', () => {
+    it('draws new weekly missions when the player comes back a year later', () => {
+      // The week number alone came back the same a year later, keeping last year's claimed missions
+      usePlayerStore.getState().refreshMissions();
+      const lastYear = usePlayerStore.getState().weeklyMissions;
+      usePlayerStore.setState({ weeklyMissions: lastYear.map((m) => ({ ...m, claimed: true })) });
+
+      vi.setSystemTime(new Date(2027, 11, 17, 10, 0));
+      usePlayerStore.getState().refreshMissions();
+      expect(usePlayerStore.getState().weeklyMissions.every((m) => !m.claimed)).toBe(true);
+    });
+  });
+
   describe('achievement toasts', () => {
     it('queues every achievement unlocked at once and shows them in order', () => {
       // Used to keep only the last one: the first achievement was never shown
