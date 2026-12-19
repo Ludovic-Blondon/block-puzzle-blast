@@ -11,7 +11,7 @@ import { formatAchievementDate, getTierColor } from '../src/constants/achievemen
 export default function AchievementsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { achievements } = usePlayerStore();
+  const achievements = usePlayerStore((s) => s.achievements);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   // Sort: unlocked first, then by tier gold > silver > bronze

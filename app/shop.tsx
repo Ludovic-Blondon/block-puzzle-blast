@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
 import { PowerUpType, POWERUP_COSTS, getLevelForXP } from '../src/constants/config';
@@ -22,7 +23,18 @@ type ShopTab = 'powerups' | 'themes';
 export default function ShopScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { coins, xp, powerUps, ownedThemes, activeTheme, buyPowerUp, buyTheme, setActiveTheme } = usePlayerStore();
+  const { coins, xp, powerUps, ownedThemes, activeTheme, buyPowerUp, buyTheme, setActiveTheme } = usePlayerStore(
+    useShallow((s) => ({
+      coins: s.coins,
+      xp: s.xp,
+      powerUps: s.powerUps,
+      ownedThemes: s.ownedThemes,
+      activeTheme: s.activeTheme,
+      buyPowerUp: s.buyPowerUp,
+      buyTheme: s.buyTheme,
+      setActiveTheme: s.setActiveTheme,
+    }))
+  );
   const [tab, setTab] = useState<ShopTab>('powerups');
   const playerLevel = getLevelForXP(xp).level;
 

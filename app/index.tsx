@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
 import { useGameStore } from '../src/store/gameStore';
 import { COLORS } from '../src/utils/colors';
@@ -28,7 +29,20 @@ export default function HomeScreen() {
     hasCompletedTutorial,
     soundEnabled,
     setSoundEnabled,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      bestScore: s.bestScore,
+      coins: s.coins,
+      xp: s.xp,
+      loaded: s.loaded,
+      canClaimDailyReward: s.canClaimDailyReward,
+      claimDailyReward: s.claimDailyReward,
+      refreshMissions: s.refreshMissions,
+      hasCompletedTutorial: s.hasCompletedTutorial,
+      soundEnabled: s.soundEnabled,
+      setSoundEnabled: s.setSoundEnabled,
+    }))
+  );
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode>('classic');
 

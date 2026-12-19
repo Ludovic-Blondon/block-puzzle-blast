@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore, MissionProgress } from '../store/playerStore';
 import { getDailyMissions, getWeeklyMissions } from '../constants/missions';
 import { hapticSuccess } from '../utils/haptics';
@@ -15,7 +16,15 @@ export default function MissionPanel() {
     dailyMissionsDate,
     weeklyMissionsWeek,
     claimMission,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      dailyMissions: s.dailyMissions,
+      weeklyMissions: s.weeklyMissions,
+      dailyMissionsDate: s.dailyMissionsDate,
+      weeklyMissionsWeek: s.weeklyMissionsWeek,
+      claimMission: s.claimMission,
+    }))
+  );
 
   const dailyDefs = getDailyMissions(dailyMissionsDate || getTodayKey());
   const weeklyDefs = getWeeklyMissions(weeklyMissionsWeek || 0);
