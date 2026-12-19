@@ -77,7 +77,7 @@
     "step1Title": "Bienvenue !",
     "step1Desc": "Block Puzzle Blast est un jeu de puzzle amusant.\nGlisse et dépose les pièces pour remplir la grille !",
     "step2Title": "Place les pièces",
-    "step2Desc": "Fais glisser les pièces depuis le plateau en bas\net dépose-les sur la grille.",
+    "step2Desc": "Fais glisser les pièces depuis le plateau en bas\net dépose-les sur la grille.\nTu peux aussi toucher une pièce, puis une case.",
     "step3Title": "Efface des lignes",
     "step3Desc": "Complète une rangée ou colonne pour l'effacer.\nLes lignes effacées rapportent des points et des pièces !",
     "step4Title": "Combos et séries",
@@ -306,6 +306,14 @@
     "claimDailyReward": "Récupérer la récompense du jour, {{coins}} pièces",
     "playAgain": "Rejouer",
     "shareScore": "Partager le score",
-    "clearLineAxis": "Effacer : {{axis}}. Toucher pour changer"
+    "clearLineAxis": "Effacer : {{axis}}. Toucher pour changer",
+    "piece_one": "Pièce de {{count}} case, {{width}} sur {{height}}",
+    "piece_other": "Pièce de {{count}} cases, {{width}} sur {{height}}",
+    "pieceHint": "Touchez pour la sélectionner, puis touchez une case de la grille pour la poser",
+    "cell": "Ligne {{row}}, colonne {{col}}, {{state}}",
+    "cellEmpty": "vide",
+    "cellFilled": "occupée",
+    "placeHint": "Pose la pièce sélectionnée, centrée sur cette case",
+    "pieceDoesNotFit": "La pièce ne rentre pas ici"
   }
 }

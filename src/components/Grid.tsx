@@ -16,7 +16,10 @@ interface GridProps {
   clearId?: number;
   onLayout?: (event: LayoutChangeEvent) => void;
   gridSize?: number;
+  // Makes every cell a button: power-up targets, or where to place the selected piece
   onCellPress?: (row: number, col: number) => void;
+  // What pressing a cell does, read by screen readers
+  cellPressHint?: string;
 }
 
 const NO_CLEARED_CELLS: ClearedCell[] = [];
@@ -30,6 +33,7 @@ const Grid = forwardRef<HostInstance, GridProps>(function Grid({
   onLayout,
   gridSize: externalGridSize,
   onCellPress,
+  cellPressHint,
 }, ref) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -66,7 +70,8 @@ const Grid = forwardRef<HostInstance, GridProps>(function Grid({
         },
       ]}
       onLayout={onLayout}
-      accessible={true}
+      // A single element for screen readers, unless its cells can be pressed: each is then reachable
+      accessible={!onCellPress}
       accessibilityLabel={t('a11y.grid')}
     >
       {grid.map((row, rowIndex) => (
@@ -90,7 +95,17 @@ const Grid = forwardRef<HostInstance, GridProps>(function Grid({
 
             if (onCellPress) {
               return (
-                <Pressable key={key} onPress={() => onCellPress(rowIndex, colIndex)}>
+                <Pressable
+                  key={key}
+                  onPress={() => onCellPress(rowIndex, colIndex)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('a11y.cell', {
+                    row: rowIndex + 1,
+                    col: colIndex + 1,
+                    state: t(cell === 0 ? 'a11y.cellEmpty' : 'a11y.cellFilled'),
+                  })}
+                  accessibilityHint={cellPressHint}
+                >
                   {cellElement}
                 </Pressable>
               );
