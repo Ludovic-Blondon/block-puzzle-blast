@@ -9,7 +9,12 @@
     "shop": "SHOP",
     "achievements": "ACHIEVEMENTS",
     "scores": "SCORES",
-    "privacyPolicy": "Privacy policy"
+    "privacyPolicy": "Privacy policy",
+    "resume": "RESUME",
+    "newGame": "New game",
+    "resumeScore": "{{mode}} · {{score}} points",
+    "resumeLines_one": "{{mode}} · {{count}} line",
+    "resumeLines_other": "{{mode}} · {{count}} lines"
   },
   "game": {
     "level": "Lv.{{level}}",
@@ -18,7 +23,10 @@
   },
   "blitz": {
     "title": "BLITZ",
-    "mode": "Blitz"
+    "mode": "Blitz",
+    "pause": "Pause",
+    "paused": "PAUSED",
+    "resume": "RESUME"
   },
   "zen": {
     "title": "ZEN",
@@ -314,6 +322,8 @@
     "cellEmpty": "empty",
     "cellFilled": "filled",
     "placeHint": "Places the selected piece, centered on this cell",
-    "pieceDoesNotFit": "The piece does not fit here"
+    "pieceDoesNotFit": "The piece does not fit here",
+    "resumeMode": "Resume the {{mode}} game",
+    "newGameMode": "New {{mode}} game"
   }
 }

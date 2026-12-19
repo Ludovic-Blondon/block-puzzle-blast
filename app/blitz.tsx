@@ -24,11 +24,16 @@ export default function BlitzScreen() {
 
   useGameSession('blitz');
 
-  const { score, isGameOver, isStuck, sessionCoins, isNewBest, startNewGame, endGame } = useGameStore(
+  const {
+    score, isGameOver, isStuck, isPaused, sessionCoins, isNewBest, startNewGame, endGame, pauseGame, unpauseGame,
+  } = useGameStore(
     useShallow((s) => ({
       score: s.score,
       isGameOver: s.isGameOver,
       isStuck: s.isStuck,
+      isPaused: s.isPaused,
+      pauseGame: s.pauseGame,
+      unpauseGame: s.unpauseGame,
       sessionCoins: s.sessionCoins,
       isNewBest: s.isNewBest,
       startNewGame: s.startNewGame,
@@ -51,16 +56,41 @@ export default function BlitzScreen() {
           <Text style={styles.backText}>✕</Text>
         </Pressable>
         <Text style={styles.modeLabel}>{t('blitz.title')}</Text>
-        <View style={{ width: 36 }} />
+        <Pressable
+          style={styles.backButton}
+          onPress={isPaused ? unpauseGame : pauseGame}
+          disabled={isGameOver}
+          accessibilityRole="button"
+          accessibilityLabel={t(isPaused ? 'blitz.resume' : 'blitz.pause')}
+        >
+          <Text style={styles.backText}>{isPaused ? '▶' : 'II'}</Text>
+        </Pressable>
       </View>
 
-      <BlitzTimer />
-      <View>
-        <ScoreDisplay score={score} bestScore={bestScoreBlitz} coins={coins} />
-        <StuckBanner visible={isStuck && !isGameOver && powerUpsLeft > 0} onGiveUp={endGame} />
-      </View>
+      <View style={styles.game}>
+        <BlitzTimer />
+        <View>
+          <ScoreDisplay score={score} bestScore={bestScoreBlitz} coins={coins} />
+          <StuckBanner visible={isStuck && !isGameOver && powerUpsLeft > 0} onGiveUp={endGame} />
+        </View>
 
-      <GameBoard withPowerUps />
+        <GameBoard withPowerUps />
+
+        {/* Hides the board while the clock is stopped: no planning moves for free */}
+        {isPaused && (
+          <View style={[styles.pauseOverlay, { backgroundColor: theme.background }]}>
+            <Text style={styles.pauseTitle}>{t('blitz.paused')}</Text>
+            <Pressable
+              style={styles.resumeButton}
+              onPress={unpauseGame}
+              accessibilityRole="button"
+              accessibilityLabel={t('blitz.resume')}
+            >
+              <Text style={styles.resumeText}>{t('blitz.resume')}</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
 
       <GameOverModal visible={isGameOver} score={score} bestScore={Math.max(bestScoreBlitz, score)}
         isNewBest={isNewBest} coinsEarned={sessionCoins} modeName={t('blitz.mode')}
@@ -81,4 +111,14 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
   modeLabel: { color: COLORS.warning, fontSize: 18, fontWeight: '800', letterSpacing: 2 },
+  game: { flex: 1 },
+  pauseOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center', justifyContent: 'center', gap: 24, zIndex: 500,
+  },
+  pauseTitle: { color: COLORS.text, fontSize: 32, fontWeight: '800', letterSpacing: 6 },
+  resumeButton: {
+    backgroundColor: theme.accent, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 48,
+  },
+  resumeText: { color: COLORS.text, fontSize: 18, fontWeight: '800', letterSpacing: 2 },
 });

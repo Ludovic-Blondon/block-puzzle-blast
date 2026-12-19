@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, AppState } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { usePlayerStore } from '../src/store/playerStore';
+import { useGameStore } from '../src/store/gameStore';
 import { getThemeById } from '../src/constants/themes';
 import { ThemeProvider } from '../src/utils/ThemeContext';
 import ErrorBoundary from '../src/components/ErrorBoundary';
@@ -15,14 +16,25 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const loadData = usePlayerStore((s) => s.loadData);
-  const loaded = usePlayerStore((s) => s.loaded);
+  const playerLoaded = usePlayerStore((s) => s.loaded);
+  const savedGamesLoaded = useGameStore((s) => s.savedGamesLoaded);
+  const loaded = playerLoaded && savedGamesLoaded;
   const soundEnabled = usePlayerStore((s) => s.soundEnabled);
   // Shown behind the screens while they slide: the theme provider is rendered below, read it here
   const background = usePlayerStore((s) => getThemeById(s.activeTheme).background);
 
   useEffect(() => {
     loadData();
+    useGameStore.getState().loadSavedGames();
     soundManager.init();
+  }, []);
+
+  // The app may be closed while in the background: write the unfinished game now
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') useGameStore.getState().saveGameNow();
+    });
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
