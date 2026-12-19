@@ -16,6 +16,7 @@ import { applyBomb, applyClearRow, rotatePiece } from '../game/powerups';
 import { GameMode, GRID_SIZE, BLITZ_DURATION, BLITZ_COMBO_TIME_BONUS, LEVEL_THRESHOLD } from '../constants/config';
 import { usePlayerStore } from './playerStore';
 import { getTodayKey } from '../utils/date';
+import { getDailyChallenge } from '../game/daily';
 
 export interface GamePiece {
   piece: PieceShape;
@@ -148,14 +149,15 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   dailySeed: getTodayKey(),
   dailySetIndex: 0,
-  dailyMovesLeft: 15,
-  dailyObjective: 8,
+  dailyMovesLeft: getDailyChallenge(getTodayKey()).moves,
+  dailyObjective: getDailyChallenge(getTodayKey()).objective,
   dailyLinesCleared: 0,
   dailyCompleted: false,
   dailyRewarded: false,
 
   startNewGame: (mode = 'classic') => {
     const seed = getTodayKey();
+    const challenge = getDailyChallenge(seed);
     const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces(createEmptyGrid());
 
     set({
@@ -178,8 +180,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       zenLinesCleared: 0,
       dailySeed: seed,
       dailySetIndex: 0,
-      dailyMovesLeft: 15,
-      dailyObjective: 8,
+      dailyMovesLeft: challenge.moves,
+      dailyObjective: challenge.objective,
       dailyLinesCleared: 0,
       dailyCompleted: false,
       dailyRewarded: false,
