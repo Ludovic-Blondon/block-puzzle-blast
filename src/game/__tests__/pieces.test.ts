@@ -6,6 +6,7 @@ import {
   getSeededRandomPieces,
   getPieceWidth,
   getPieceHeight,
+  getPieceWeight,
 } from '../pieces';
 
 describe('PIECES', () => {
@@ -104,5 +105,37 @@ describe('getPieceWidth / getPieceHeight', () => {
   it('sq3 is 3x3', () => {
     expect(getPieceWidth(sq3)).toBe(3);
     expect(getPieceHeight(sq3)).toBe(3);
+  });
+});
+
+// Deterministic stand-in for Math.random (a linear congruential generator)
+function seededRandom(seed: number) {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+describe('weighted draw', () => {
+  const byId = (id: string) => PIECES.find((p) => p.id === id)!;
+
+  it('weighs pieces by size: big pieces are the rarest', () => {
+    expect(getPieceWeight(byId('dot'))).toBe(2);
+    expect(getPieceWeight(byId('h3'))).toBe(3);
+    expect(getPieceWeight(byId('sq2'))).toBe(2);
+    expect(getPieceWeight(byId('h5'))).toBe(1);
+    expect(getPieceWeight(byId('sq3'))).toBe(1);
+  });
+
+  it('draws each piece in proportion to its weight', () => {
+    const draws = getRandomPieces(60000, seededRandom(42));
+    const share = (id: string) => draws.filter((p) => p.id === id).length / draws.length;
+    const totalWeight = PIECES.reduce((sum, p) => sum + getPieceWeight(p), 0);
+    for (const id of ['dot', 'h3', 'sq2', 'sq3']) {
+      expect(share(id)).toBeCloseTo(getPieceWeight(byId(id)) / totalWeight, 2);
+    }
+    // Used to be uniform: the 3x3 square came as often as the dot
+    expect(share('sq3')).toBeLessThan(share('dot') * 0.7);
   });
 });

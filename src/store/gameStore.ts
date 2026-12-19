@@ -6,9 +6,10 @@ import {
   placePiece,
   clearLines,
   isGameOver,
+  drawPlayablePieces,
   ClearResult,
 } from '../game/engine';
-import { PieceShape, getRandomPieces, getSeededRandomPieces } from '../game/pieces';
+import { PieceShape, getSeededRandomPieces } from '../game/pieces';
 import { calculateScore, ScoreResult } from '../game/scoring';
 import { BLOCK_COLORS } from '../utils/colors';
 import { applyBomb, applyClearRow, rotatePiece } from '../game/powerups';
@@ -79,8 +80,10 @@ interface GameState {
   zenPartialClear: () => void;
 }
 
-function generateNewPieces(): GamePiece[] {
-  const pieces = getRandomPieces(3);
+// Classic, blitz and zen sets always have a piece that fits. Daily sets cannot depend on the grid:
+// every player gets the same ones.
+function generateNewPieces(grid: Grid): GamePiece[] {
+  const pieces = drawPlayablePieces(grid, 3);
   return pieces.map((piece) => ({
     piece,
     colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length) + 1,
@@ -122,7 +125,7 @@ function finishGame(extra: Partial<GameState> = {}) {
 
 export const useGameStore = create<GameState>((set, get) => ({
   grid: createEmptyGrid(),
-  currentPieces: generateNewPieces(),
+  currentPieces: generateNewPieces(createEmptyGrid()),
   score: 0,
   streak: 0,
   isGameOver: false,
@@ -153,7 +156,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   startNewGame: (mode = 'classic') => {
     const seed = getTodayKey();
-    const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces();
+    const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces(createEmptyGrid());
 
     set({
       grid: createEmptyGrid(),
@@ -229,7 +232,7 @@ export const useGameStore = create<GameState>((set, get) => ({
           nextDailySetIndex = dailySetIndex + 1;
           finalPieces = generateSeededPieces(dailySeed, nextDailySetIndex);
         } else {
-          finalPieces = generateNewPieces();
+          finalPieces = generateNewPieces(clearResult.grid);
         }
       } else {
         finalPieces = newPieces;
