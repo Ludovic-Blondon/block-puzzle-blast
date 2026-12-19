@@ -1,115 +1,47 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { type HostInstance, View, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../src/store/gameStore';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
 import { useTheme } from '../src/utils/ThemeContext';
-import { GRID_SIZE, CELL_GAP, LEVEL_THRESHOLD, getLevelForXP } from '../src/constants/config';
-import { getPieceHeight, getPieceWidth } from '../src/game/pieces';
-import { canPlacePiece } from '../src/game/engine';
-import Grid from '../src/components/Grid';
-import BlockTray from '../src/components/BlockTray';
+import GameBoard from '../src/components/GameBoard';
 import ScoreDisplay from '../src/components/ScoreDisplay';
-import ComboPopup from '../src/components/ComboPopup';
 import GameOverModal from '../src/components/GameOverModal';
-import PowerUpBar from '../src/components/PowerUpBar';
 import StuckBanner from '../src/components/StuckBanner';
-import ScreenShake from '../src/components/effects/ScreenShake';
-import ScoreFlyUp from '../src/components/effects/ScoreFlyUp';
-import BombExplosion from '../src/components/effects/BombExplosion';
-import LineSweep from '../src/components/effects/LineSweep';
 import LevelUpBanner from '../src/components/effects/LevelUpBanner';
-import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
-import { PowerUpType } from '../src/constants/config';
 import { soundManager } from '../src/audio/SoundManager';
-import { usePowerUpAnimation } from '../src/hooks/usePowerUpAnimation';
-import { useConfirmQuit } from '../src/hooks/useConfirmQuit';
+import { useGameSession } from '../src/hooks/useGameSession';
 
 export default function GameScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const gridContainerSize = screenWidth - 32;
   const insets = useSafeAreaInsets();
 
-  const {
-    grid,
-    currentPieces,
-    score,
-    streak,
-    isGameOver,
-    isStuck,
-    lastClearResult,
-    lastScoreResult,
-    clearId,
-    movesPlayed,
-    sessionCoins,
-    isNewBest,
-    level,
-    startNewGame,
-    endGame,
-    quitGame,
-    tryPlacePiece,
-    applyBombToGrid,
-    applyClearLineToGrid,
-    rotatePieceInTray,
-  } = useGameStore();
+  useGameSession('classic');
 
-  const {
-    coins,
-    bestScore,
-    powerUps,
-    consumePowerUp,
-  } = usePlayerStore();
+  const { score, isGameOver, isStuck, sessionCoins, isNewBest, level, startNewGame, endGame } = useGameStore(
+    useShallow((s) => ({
+      score: s.score,
+      isGameOver: s.isGameOver,
+      isStuck: s.isStuck,
+      sessionCoins: s.sessionCoins,
+      isNewBest: s.isNewBest,
+      level: s.level,
+      startNewGame: s.startNewGame,
+      endGame: s.endGame,
+    }))
+  );
+  const { coins, bestScore, powerUps } = usePlayerStore(
+    useShallow((s) => ({ coins: s.coins, bestScore: s.bestScore, powerUps: s.powerUps }))
+  );
 
-  const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
-  const [ghostValid, setGhostValid] = useState(false);
-  const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
-
-  // Effects triggers
-  const [shakeTrigger, setShakeTrigger] = useState(0);
-  const [scoreFlyTrigger, setScoreFlyTrigger] = useState(0);
-  const [lastPoints, setLastPoints] = useState(0);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [levelUpLevel, setLevelUpLevel] = useState(1);
-
-  const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  const gridViewRef = useRef<HostInstance>(null);
-
-  // The home screen starts the game before navigating here, so the first render already shows a
-  // fresh game: effects below never see the previous game's state. Fallback for any other way in.
-  useEffect(() => {
-    if (useGameStore.getState().mode !== 'classic') startNewGame('classic');
-  }, []);
-
-  // Rewards and stats are recorded by the game store: these effects are only sound and visuals
-  useEffect(() => {
-    if (lastScoreResult && lastScoreResult.points > 0) {
-      setLastPoints(lastScoreResult.points);
-      setScoreFlyTrigger((t) => t + 1);
-    }
-  }, [lastScoreResult]);
-
-  // Every placement makes a sound, not only the ones that clear a line
-  useEffect(() => {
-    if (movesPlayed > 0) soundManager.play('place');
-  }, [movesPlayed]);
-
-  useEffect(() => {
-    if (lastClearResult && lastClearResult.linesCleared > 0) {
-      hapticSuccess();
-      soundManager.play('lineClear');
-
-      if (lastClearResult.linesCleared >= 2) {
-        soundManager.play('combo');
-        setShakeTrigger((t) => t + 1);
-      }
-    }
-  }, [lastClearResult]);
 
   // A game starts at level 1: any other level is a level up
   useEffect(() => {
@@ -120,136 +52,7 @@ export default function GameScreen() {
     }
   }, [level]);
 
-  useEffect(() => {
-    if (isGameOver) {
-      hapticHeavy();
-      soundManager.play('gameOver');
-    }
-  }, [isGameOver]);
-
-  useConfirmQuit(movesPlayed > 0 && !isGameOver, { onQuit: quitGame });
-
-  const screenToGrid = useCallback(
-    (screenX: number, screenY: number) => {
-      if (!gridRef.current) return null;
-      const { x, y, width } = gridRef.current;
-      const cellSize = (width - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE;
-      const totalCellSize = cellSize + CELL_GAP;
-
-      const col = Math.floor((screenX - x - CELL_GAP) / totalCellSize);
-      const row = Math.floor((screenY - y - CELL_GAP) / totalCellSize);
-
-      if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return null;
-      return { row, col };
-    },
-    []
-  );
-
-  const handleDragMove = useCallback(
-    (pieceIndex: number, x: number, y: number) => {
-      const gamePiece = currentPieces[pieceIndex];
-      if (!gamePiece) return;
-
-      const gridPos = screenToGrid(x, y);
-      if (!gridPos) {
-        setGhostCells([]);
-        setGhostValid(false);
-        return;
-      }
-
-      const offsetRow = gridPos.row - Math.floor(getPieceHeight(gamePiece.piece) / 2);
-      const offsetCol = gridPos.col - Math.floor(getPieceWidth(gamePiece.piece) / 2);
-
-      const cells: { row: number; col: number }[] = [];
-      const piece = gamePiece.piece;
-      for (let r = 0; r < piece.shape.length; r++) {
-        for (let c = 0; c < piece.shape[0].length; c++) {
-          if (piece.shape[r][c]) {
-            cells.push({ row: offsetRow + r, col: offsetCol + c });
-          }
-        }
-      }
-
-      const valid = canPlacePiece(grid, piece, offsetRow, offsetCol);
-      setGhostCells(cells);
-      setGhostValid(valid);
-    },
-    [currentPieces, grid, screenToGrid]
-  );
-
-  const handleDragEnd = useCallback(
-    (pieceIndex: number, x: number, y: number) => {
-      const gamePiece = currentPieces[pieceIndex];
-      if (!gamePiece) return;
-
-      const gridPos = screenToGrid(x, y);
-      setGhostCells([]);
-      setGhostValid(false);
-
-      if (!gridPos) return;
-
-      const offsetRow = gridPos.row - Math.floor(getPieceHeight(gamePiece.piece) / 2);
-      const offsetCol = gridPos.col - Math.floor(getPieceWidth(gamePiece.piece) / 2);
-
-      const placed = tryPlacePiece(pieceIndex, offsetRow, offsetCol);
-      if (!placed) {
-        hapticError();
-      }
-    },
-    [currentPieces, grid, screenToGrid, tryPlacePiece]
-  );
-
-  const handleDragCancel = useCallback(() => {
-    setGhostCells([]);
-    setGhostValid(false);
-  }, []);
-
-  const handleGridLayout = useCallback(() => {
-    gridViewRef.current?.measureInWindow(
-      (x: number, y: number, width: number, height: number) => {
-        gridRef.current = { x, y, width, height };
-      }
-    );
-  }, []);
-
-  const handlePlayAgain = () => {
-    startNewGame('classic');
-  };
-
-  const handleGoHome = () => {
-    router.back();
-  };
-
-  const handlePowerUpSelect = (type: PowerUpType) => {
-    if (activePowerUp === type) {
-      setActivePowerUp(null);
-    } else {
-      setActivePowerUp(type);
-    }
-  };
-
-  const {
-    animating,
-    bombAnimTrigger, bombAnimData, onBombComplete,
-    lineAnimTrigger, lineAnimData, onLineComplete,
-    rotateAnimTrigger, rotateAnimData, onRotateMidpoint, onRotateComplete,
-    handleGridCellPress, handlePieceTap,
-  } = usePowerUpAnimation({
-    grid,
-    activePowerUp,
-    setActivePowerUp,
-    consumePowerUp,
-    applyBombToGrid,
-    applyClearLineToGrid,
-    rotatePieceInTray,
-    setShakeTrigger,
-  });
-
-  // No piece fits: end the game unless a power-up can still get the player out of it
   const powerUpsLeft = powerUps.bomb + powerUps.clearLine + powerUps.rotate;
-  useEffect(() => {
-    if (isStuck && !animating && powerUpsLeft === 0) endGame();
-  }, [isStuck, animating, powerUpsLeft]);
 
   return (
     <LinearGradient
@@ -273,82 +76,14 @@ export default function GameScreen() {
         </View>
       </View>
 
-      {/* Score, covered by the stuck banner when no piece fits */}
+      {/* Score, covered by the stuck banner when no piece fits but a power-up can still help */}
       <View>
         <ScoreDisplay score={score} bestScore={bestScore} coins={coins} />
         <StuckBanner visible={isStuck && !isGameOver && powerUpsLeft > 0} onGiveUp={endGame} />
       </View>
 
-      {/* Grid with effects */}
-      <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
-        <View style={styles.gridWrapper}>
-          <Grid
-            ref={gridViewRef}
-            grid={grid}
-            ghostCells={ghostCells}
-            ghostValid={ghostValid}
-            clearedCells={lastClearResult?.clearedCells}
-            clearId={clearId}
-            onLayout={handleGridLayout}
-            gridSize={gridContainerSize}
-            onCellPress={!animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine') ? handleGridCellPress : undefined}
-          />
+      <GameBoard withPowerUps />
 
-          {/* Power-up animations */}
-          {bombAnimData && (
-            <BombExplosion
-              cells={bombAnimData.cells}
-              centerRow={bombAnimData.centerRow}
-              centerCol={bombAnimData.centerCol}
-              cellSize={(gridContainerSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE}
-              trigger={bombAnimTrigger}
-              onComplete={onBombComplete}
-            />
-          )}
-          {lineAnimData && (
-            <LineSweep
-              row={lineAnimData.row}
-              cellSize={(gridContainerSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE}
-              gridWidth={gridContainerSize}
-              trigger={lineAnimTrigger}
-              onComplete={onLineComplete}
-            />
-          )}
-
-          {/* Score fly-up */}
-          <ScoreFlyUp points={lastPoints} trigger={scoreFlyTrigger} />
-
-          {/* Combo popup */}
-          {lastClearResult && lastClearResult.linesCleared >= 2 && (
-            <ComboPopup
-              linesCleared={lastClearResult.linesCleared}
-              streak={streak}
-            />
-          )}
-        </View>
-      </ScreenShake>
-
-      {/* Power-ups */}
-      <PowerUpBar
-        powerUps={powerUps}
-        activePowerUp={activePowerUp}
-        onSelect={handlePowerUpSelect}
-      />
-
-      {/* Block tray */}
-      <BlockTray
-        pieces={currentPieces}
-        onDragMove={handleDragMove}
-        onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel}
-        onPieceTap={!animating && activePowerUp === 'rotate' ? handlePieceTap : undefined}
-        rotateAnimTrigger={rotateAnimTrigger}
-        rotateAnimPieceIndex={rotateAnimData?.pieceIndex ?? -1}
-        onRotateMidpoint={onRotateMidpoint}
-        onRotateComplete={onRotateComplete}
-      />
-
-      {/* Game Over Modal */}
       <GameOverModal
         visible={isGameOver}
         score={score}
@@ -356,8 +91,8 @@ export default function GameScreen() {
         isNewBest={isNewBest}
         coinsEarned={sessionCoins}
         modeName={t('game.classic')}
-        onPlayAgain={handlePlayAgain}
-        onGoHome={handleGoHome}
+        onPlayAgain={() => startNewGame('classic')}
+        onGoHome={() => router.back()}
       />
     </LinearGradient>
   );
@@ -397,9 +132,5 @@ const styles = StyleSheet.create({
     color: COLORS.accentGold,
     fontSize: 14,
     fontWeight: '800',
-  },
-  gridWrapper: {
-    position: 'relative',
-    alignItems: 'center',
   },
 });

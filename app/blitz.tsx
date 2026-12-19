@@ -1,188 +1,44 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { type HostInstance, View, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../src/store/gameStore';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
 import { useTheme } from '../src/utils/ThemeContext';
-import { GRID_SIZE, CELL_GAP } from '../src/constants/config';
-import { getPieceHeight, getPieceWidth } from '../src/game/pieces';
-import { canPlacePiece } from '../src/game/engine';
-import Grid from '../src/components/Grid';
-import BlockTray from '../src/components/BlockTray';
+import GameBoard from '../src/components/GameBoard';
 import ScoreDisplay from '../src/components/ScoreDisplay';
-import ComboPopup from '../src/components/ComboPopup';
 import GameOverModal from '../src/components/GameOverModal';
-import PowerUpBar from '../src/components/PowerUpBar';
 import StuckBanner from '../src/components/StuckBanner';
 import BlitzTimer from '../src/components/BlitzTimer';
-import ScreenShake from '../src/components/effects/ScreenShake';
-import ScoreFlyUp from '../src/components/effects/ScoreFlyUp';
-import { hapticSuccess, hapticError, hapticHeavy } from '../src/utils/haptics';
-import { PowerUpType } from '../src/constants/config';
-import { soundManager } from '../src/audio/SoundManager';
-import { usePowerUpAnimation } from '../src/hooks/usePowerUpAnimation';
-import { useConfirmQuit } from '../src/hooks/useConfirmQuit';
-import BombExplosion from '../src/components/effects/BombExplosion';
-import LineSweep from '../src/components/effects/LineSweep';
+import { useGameSession } from '../src/hooks/useGameSession';
 
 export default function BlitzScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const gridContainerSize = screenWidth - 32;
   const insets = useSafeAreaInsets();
 
-  const {
-    grid, currentPieces, score, streak, isGameOver, isStuck,
-    lastClearResult, lastScoreResult, clearId, movesPlayed, sessionCoins, isNewBest,
-    timeRemaining, timerRunning,
-    startNewGame, endGame, quitGame, setTimerPaused, tryPlacePiece, applyBombToGrid,
-    applyClearLineToGrid, rotatePieceInTray, tickTimer,
-  } = useGameStore();
+  useGameSession('blitz');
 
-  const {
-    coins, bestScoreBlitz, powerUps, consumePowerUp,
-  } = usePlayerStore();
+  const { score, isGameOver, isStuck, sessionCoins, isNewBest, startNewGame, endGame } = useGameStore(
+    useShallow((s) => ({
+      score: s.score,
+      isGameOver: s.isGameOver,
+      isStuck: s.isStuck,
+      sessionCoins: s.sessionCoins,
+      isNewBest: s.isNewBest,
+      startNewGame: s.startNewGame,
+      endGame: s.endGame,
+    }))
+  );
+  const { coins, bestScoreBlitz, powerUps } = usePlayerStore(
+    useShallow((s) => ({ coins: s.coins, bestScoreBlitz: s.bestScoreBlitz, powerUps: s.powerUps }))
+  );
 
-  const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
-  const [ghostValid, setGhostValid] = useState(false);
-  const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
-  const [shakeTrigger, setShakeTrigger] = useState(0);
-  const [scoreFlyTrigger, setScoreFlyTrigger] = useState(0);
-  const [lastPoints, setLastPoints] = useState(0);
-
-  const gridRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  const gridViewRef = useRef<HostInstance>(null);
-
-  // Normally started by the home screen before navigating here (see game.tsx)
-  useEffect(() => {
-    if (useGameStore.getState().mode !== 'blitz') startNewGame('blitz');
-  }, []);
-
-  // Timer tick
-  useEffect(() => {
-    if (!timerRunning || isGameOver) return;
-    const interval = setInterval(() => tickTimer(), 1000);
-    return () => clearInterval(interval);
-  }, [timerRunning, isGameOver]);
-
-  // Rewards and stats are recorded by the game store: these effects are only sound and visuals
-  useEffect(() => {
-    if (lastScoreResult && lastScoreResult.points > 0) {
-      setLastPoints(lastScoreResult.points);
-      setScoreFlyTrigger((t) => t + 1);
-    }
-  }, [lastScoreResult]);
-
-  // Every placement makes a sound, not only the ones that clear a line
-  useEffect(() => {
-    if (movesPlayed > 0) soundManager.play('place');
-  }, [movesPlayed]);
-
-  useEffect(() => {
-    if (lastClearResult && lastClearResult.linesCleared > 0) {
-      hapticSuccess();
-      soundManager.play('lineClear');
-      if (lastClearResult.linesCleared >= 2) {
-        soundManager.play('combo');
-        setShakeTrigger((t) => t + 1);
-      }
-    }
-  }, [lastClearResult]);
-
-  useEffect(() => {
-    if (isGameOver) {
-      hapticHeavy();
-      soundManager.play('gameOver');
-    }
-  }, [isGameOver]);
-
-  // The timer stops while the player decides whether to leave
-  useConfirmQuit(movesPlayed > 0 && !isGameOver, {
-    onOpen: () => setTimerPaused(true),
-    onCancel: () => setTimerPaused(false),
-    onQuit: quitGame,
-  });
-
-  const screenToGrid = useCallback((screenX: number, screenY: number) => {
-    if (!gridRef.current) return null;
-    const { x, y, width } = gridRef.current;
-    const cellSize = (width - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE;
-    const totalCellSize = cellSize + CELL_GAP;
-    const col = Math.floor((screenX - x - CELL_GAP) / totalCellSize);
-    const row = Math.floor((screenY - y - CELL_GAP) / totalCellSize);
-    if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return null;
-    return { row, col };
-  }, []);
-
-  const handleDragMove = useCallback((pieceIndex: number, x: number, y: number) => {
-    const gamePiece = currentPieces[pieceIndex];
-    if (!gamePiece) return;
-    const gridPos = screenToGrid(x, y);
-    if (!gridPos) { setGhostCells([]); setGhostValid(false); return; }
-    const offsetRow = gridPos.row - Math.floor(getPieceHeight(gamePiece.piece) / 2);
-    const offsetCol = gridPos.col - Math.floor(getPieceWidth(gamePiece.piece) / 2);
-    const cells: { row: number; col: number }[] = [];
-    for (let r = 0; r < gamePiece.piece.shape.length; r++)
-      for (let c = 0; c < gamePiece.piece.shape[0].length; c++)
-        if (gamePiece.piece.shape[r][c]) cells.push({ row: offsetRow + r, col: offsetCol + c });
-    setGhostCells(cells);
-    setGhostValid(canPlacePiece(grid, gamePiece.piece, offsetRow, offsetCol));
-  }, [currentPieces, grid, screenToGrid]);
-
-  const handleDragEnd = useCallback((pieceIndex: number, x: number, y: number) => {
-    const gamePiece = currentPieces[pieceIndex];
-    if (!gamePiece) return;
-    const gridPos = screenToGrid(x, y);
-    setGhostCells([]); setGhostValid(false);
-    if (!gridPos) return;
-    const offsetRow = gridPos.row - Math.floor(getPieceHeight(gamePiece.piece) / 2);
-    const offsetCol = gridPos.col - Math.floor(getPieceWidth(gamePiece.piece) / 2);
-    if (!tryPlacePiece(pieceIndex, offsetRow, offsetCol)) hapticError();
-  }, [currentPieces, grid, screenToGrid, tryPlacePiece]);
-
-  const handleDragCancel = useCallback(() => { setGhostCells([]); setGhostValid(false); }, []);
-
-  const handleGridLayout = useCallback(() => {
-    gridViewRef.current?.measureInWindow((x, y, width, height) => {
-      gridRef.current = { x, y, width, height };
-    });
-  }, []);
-
-  const handlePlayAgain = () => {
-    startNewGame('blitz');
-  };
-
-  const handlePowerUpSelect = (type: PowerUpType) => {
-    setActivePowerUp(activePowerUp === type ? null : type);
-  };
-
-  const {
-    animating,
-    bombAnimTrigger, bombAnimData, onBombComplete,
-    lineAnimTrigger, lineAnimData, onLineComplete,
-    rotateAnimTrigger, rotateAnimData, onRotateMidpoint, onRotateComplete,
-    handleGridCellPress, handlePieceTap,
-  } = usePowerUpAnimation({
-    grid,
-    activePowerUp,
-    setActivePowerUp,
-    consumePowerUp,
-    applyBombToGrid,
-    applyClearLineToGrid,
-    rotatePieceInTray,
-    setShakeTrigger,
-  });
-
-  // No piece fits: end the game unless a power-up can still get the player out of it
   const powerUpsLeft = powerUps.bomb + powerUps.clearLine + powerUps.rotate;
-  useEffect(() => {
-    if (isStuck && !animating && powerUpsLeft === 0) endGame();
-  }, [isStuck, animating, powerUpsLeft]);
 
   return (
     <LinearGradient
@@ -197,53 +53,17 @@ export default function BlitzScreen() {
         <View style={{ width: 36 }} />
       </View>
 
-      <BlitzTimer timeRemaining={timeRemaining} />
+      <BlitzTimer />
       <View>
         <ScoreDisplay score={score} bestScore={bestScoreBlitz} coins={coins} />
         <StuckBanner visible={isStuck && !isGameOver && powerUpsLeft > 0} onGiveUp={endGame} />
       </View>
 
-      <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
-        <View style={styles.gridWrapper}>
-          <Grid ref={gridViewRef} grid={grid} ghostCells={ghostCells} ghostValid={ghostValid}
-            clearedCells={lastClearResult?.clearedCells} clearId={clearId}
-            onLayout={handleGridLayout} gridSize={gridContainerSize}
-            onCellPress={!animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine') ? handleGridCellPress : undefined} />
-          {bombAnimData && (
-            <BombExplosion
-              cells={bombAnimData.cells}
-              centerRow={bombAnimData.centerRow}
-              centerCol={bombAnimData.centerCol}
-              cellSize={(gridContainerSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE}
-              trigger={bombAnimTrigger}
-              onComplete={onBombComplete}
-            />
-          )}
-          {lineAnimData && (
-            <LineSweep
-              row={lineAnimData.row}
-              cellSize={(gridContainerSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE}
-              gridWidth={gridContainerSize}
-              trigger={lineAnimTrigger}
-              onComplete={onLineComplete}
-            />
-          )}
-          <ScoreFlyUp points={lastPoints} trigger={scoreFlyTrigger} />
-          {lastClearResult && lastClearResult.linesCleared >= 2 && (
-            <ComboPopup linesCleared={lastClearResult.linesCleared} streak={streak} />
-          )}
-        </View>
-      </ScreenShake>
-
-      <PowerUpBar powerUps={powerUps} activePowerUp={activePowerUp} onSelect={handlePowerUpSelect} />
-      <BlockTray pieces={currentPieces} onDragMove={handleDragMove} onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel} onPieceTap={!animating && activePowerUp === 'rotate' ? handlePieceTap : undefined}
-        rotateAnimTrigger={rotateAnimTrigger} rotateAnimPieceIndex={rotateAnimData?.pieceIndex ?? -1}
-        onRotateMidpoint={onRotateMidpoint} onRotateComplete={onRotateComplete} />
+      <GameBoard withPowerUps />
 
       <GameOverModal visible={isGameOver} score={score} bestScore={Math.max(bestScoreBlitz, score)}
         isNewBest={isNewBest} coinsEarned={sessionCoins} modeName={t('blitz.mode')}
-        onPlayAgain={handlePlayAgain} onGoHome={() => router.back()} />
+        onPlayAgain={() => startNewGame('blitz')} onGoHome={() => router.back()} />
     </LinearGradient>
   );
 }
@@ -260,5 +80,4 @@ const styles = StyleSheet.create({
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
   modeLabel: { color: COLORS.warning, fontSize: 18, fontWeight: '800', letterSpacing: 2 },
-  gridWrapper: { position: 'relative', alignItems: 'center' },
 });
