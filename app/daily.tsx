@@ -8,8 +8,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../src/store/gameStore';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
-import { useTheme } from '../src/utils/ThemeContext';
-import { DAILY_CHALLENGE_COINS } from '../src/constants/config';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
+import { DAILY_CHALLENGE_COINS, MODE_CONFIGS } from '../src/constants/config';
 import { getTodayKey } from '../src/utils/date';
 import GameBoard from '../src/components/GameBoard';
 import GameOverModal from '../src/components/GameOverModal';
@@ -17,6 +17,7 @@ import { soundManager } from '../src/audio/SoundManager';
 import { useGameSession } from '../src/hooks/useGameSession';
 
 export default function DailyScreen() {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -103,18 +104,18 @@ export default function DailyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 16, marginBottom: 8,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.surface,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
-  modeLabel: { color: '#a855f7', fontSize: 16, fontWeight: '800', letterSpacing: 2 },
+  modeLabel: { color: MODE_CONFIGS.daily.color, fontSize: 16, fontWeight: '800', letterSpacing: 2 },
   objectiveBar: {
     flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 8, paddingHorizontal: 16,
   },

@@ -8,7 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../src/store/gameStore';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
-import { useTheme } from '../src/utils/ThemeContext';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import GameBoard from '../src/components/GameBoard';
 import ScoreDisplay from '../src/components/ScoreDisplay';
 import GameOverModal from '../src/components/GameOverModal';
@@ -17,6 +17,7 @@ import BlitzTimer from '../src/components/BlitzTimer';
 import { useGameSession } from '../src/hooks/useGameSession';
 
 export default function BlitzScreen() {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -68,14 +69,14 @@ export default function BlitzScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 16, marginBottom: 4,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.surface,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },

@@ -8,7 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../src/store/gameStore';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
-import { useTheme } from '../src/utils/ThemeContext';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import GameBoard from '../src/components/GameBoard';
 import ScoreDisplay from '../src/components/ScoreDisplay';
 import GameOverModal from '../src/components/GameOverModal';
@@ -18,6 +18,7 @@ import { soundManager } from '../src/audio/SoundManager';
 import { useGameSession } from '../src/hooks/useGameSession';
 
 export default function GameScreen() {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -98,7 +99,7 @@ export default function GameScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   levelBadge: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 10,

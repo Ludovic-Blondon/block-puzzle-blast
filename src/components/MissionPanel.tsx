@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { COLORS } from '../utils/colors';
+import { COLORS, withAlpha } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore, MissionProgress } from '../store/playerStore';
 import { getDailyMissions, getWeeklyMissions } from '../constants/missions';
@@ -9,6 +10,7 @@ import { hapticSuccess } from '../utils/haptics';
 import { getTodayKey } from '../utils/date';
 
 export default function MissionPanel() {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const {
     dailyMissions,
@@ -79,9 +81,9 @@ export default function MissionPanel() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
-    backgroundColor: 'rgba(15, 52, 96, 0.3)',
+    backgroundColor: withAlpha(theme.surface, 0.3),
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -124,7 +126,7 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: 6,
-    backgroundColor: COLORS.gridLine,
+    backgroundColor: theme.grid,
     borderRadius: 3,
     overflow: 'hidden',
     marginBottom: 4,
@@ -152,7 +154,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   claimText: {
-    color: COLORS.background,
+    color: theme.background,
     fontSize: 13,
     fontWeight: '800',
   },

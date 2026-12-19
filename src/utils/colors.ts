@@ -45,3 +45,9 @@ export const BLOCK_COLORS = [
   COLORS.block7,
   COLORS.block8,
 ];
+
+// A '#rrggbb' color made translucent
+export function withAlpha(hex: string, alpha: number): string {
+  const value = parseInt(hex.slice(1), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}

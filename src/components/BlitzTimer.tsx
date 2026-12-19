@@ -1,11 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
 import { COLORS } from '../utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { BLITZ_DURATION } from '../constants/config';
 import { useGameStore } from '../store/gameStore';
 
 // Reads the time itself: it changes every second, and only the timer needs to re-render for it
 export default function BlitzTimer() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const timeRemaining = useGameStore((s) => s.timeRemaining);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const isUrgent = timeRemaining <= 10;
@@ -35,7 +38,7 @@ export default function BlitzTimer() {
             styles.barFill,
             {
               width: `${progress * 100}%`,
-              backgroundColor: isUrgent ? COLORS.danger : COLORS.accent,
+              backgroundColor: isUrgent ? COLORS.danger : theme.accent,
             },
           ]}
         />
@@ -47,7 +50,7 @@ export default function BlitzTimer() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     alignItems: 'center',
     paddingHorizontal: 16,
@@ -56,7 +59,7 @@ const styles = StyleSheet.create({
   barOuter: {
     width: '100%',
     height: 4,
-    backgroundColor: COLORS.gridLine,
+    backgroundColor: theme.grid,
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 4,
@@ -66,7 +69,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   timeBox: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     paddingHorizontal: 16,
     paddingVertical: 4,
     borderRadius: 12,

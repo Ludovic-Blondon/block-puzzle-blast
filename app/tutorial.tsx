@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { usePlayerStore } from '../src/store/playerStore';
 import { hapticMedium } from '../src/utils/haptics';
 
@@ -18,6 +19,8 @@ const STEPS = [
 ];
 
 export default function TutorialScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
@@ -59,7 +62,7 @@ export default function TutorialScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       {/* Skip button */}
@@ -92,7 +95,7 @@ export default function TutorialScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
@@ -139,14 +142,14 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: COLORS.gridLine,
+    backgroundColor: theme.grid,
   },
   dotActive: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     width: 24,
   },
   nextButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     paddingHorizontal: 48,
     paddingVertical: 16,
     borderRadius: 16,
