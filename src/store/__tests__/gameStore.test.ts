@@ -6,7 +6,7 @@ import { createEmptyGrid, canPlaceAnyPiece, Grid } from '../../game/engine';
 import { GRID_SIZE } from '../../constants/config';
 
 function gamePiece(id: string): GamePiece {
-  return { piece: PIECES.find((p) => p.id === id)!, colorIndex: 1, placed: false };
+  return { piece: PIECES.find((p) => p.id === id)!, colorIndex: 1 };
 }
 
 function fullGrid(): Grid {

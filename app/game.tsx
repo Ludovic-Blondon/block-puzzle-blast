@@ -50,7 +50,6 @@ export default function GameScreen() {
     sessionCoins,
     isNewBest,
     level,
-    lastLevel,
     startNewGame,
     endGame,
     quitGame,
@@ -112,14 +111,14 @@ export default function GameScreen() {
     }
   }, [lastClearResult]);
 
-  // Level-up detection
+  // A game starts at level 1: any other level is a level up
   useEffect(() => {
-    if (level > lastLevel) {
+    if (level > 1) {
       setLevelUpLevel(level);
       setShowLevelUp(true);
       soundManager.play('levelUp');
     }
-  }, [level, lastLevel]);
+  }, [level]);
 
   useEffect(() => {
     if (isGameOver) {

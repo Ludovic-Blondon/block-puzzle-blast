@@ -6,6 +6,7 @@ import {
   POWERUP_COSTS,
   getLevelForXP,
   XP_PER_POINT,
+  XP_BLITZ_MULTIPLIER,
   XP_DAILY_BONUS,
   DAILY_CHALLENGE_COINS,
   GameMode,
@@ -483,7 +484,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   addScoreXP: (score, mode = 'classic') => {
-    const multiplier = mode === 'blitz' ? 1.5 : 1;
+    const multiplier = mode === 'blitz' ? XP_BLITZ_MULTIPLIER : 1;
     const xpAmount = Math.floor(score * XP_PER_POINT * multiplier);
     if (xpAmount > 0) {
       get().addXP(xpAmount);
