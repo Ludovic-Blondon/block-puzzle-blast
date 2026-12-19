@@ -2,8 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, Animated } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { DAILY_REWARDS } from '../constants/config';
-import { usePlayerStore } from '../store/playerStore';
+import { usePlayerStore, getDailyRewardIndex } from '../store/playerStore';
 
 interface DailyRewardProps {
   visible: boolean;
@@ -11,10 +12,13 @@ interface DailyRewardProps {
 }
 
 export default function DailyReward({ visible, onClaim }: DailyRewardProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const slideAnim = useRef(new Animated.Value(300)).current;
   const dailyStreak = usePlayerStore((s) => s.dailyStreak);
-  const currentDay = dailyStreak % 7; // 0-6, index into DAILY_REWARDS for the NEXT claim
+  const lastDailyReward = usePlayerStore((s) => s.lastDailyReward);
+  // 0-6, index into DAILY_REWARDS: back to day 1 when the streak is broken, as in claimDailyReward
+  const currentDay = getDailyRewardIndex(lastDailyReward, dailyStreak);
 
   useEffect(() => {
     if (visible) {
@@ -81,7 +85,7 @@ export default function DailyReward({ visible, onClaim }: DailyRewardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: COLORS.overlay,
@@ -89,13 +93,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modal: {
-    backgroundColor: COLORS.backgroundLight,
+    backgroundColor: theme.backgroundLight,
     borderRadius: 24,
     padding: 24,
     width: '90%',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.surfaceLight,
+    borderColor: theme.surfaceLight,
   },
   emoji: {
     fontSize: 48,
@@ -124,7 +128,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 56,
     borderRadius: 10,
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -143,7 +147,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dayLabelCurrent: {
-    color: COLORS.background,
+    color: theme.background,
   },
   dayCoins: {
     color: COLORS.text,
@@ -189,7 +193,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   claimButtonText: {
-    color: COLORS.background,
+    color: theme.background,
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: 1,

@@ -4,6 +4,7 @@ import { Grid } from '../game/engine';
 import { soundManager } from '../audio/SoundManager';
 import { hapticHeavy, hapticMedium, hapticLight } from '../utils/haptics';
 import { PowerUpType } from '../constants/config';
+import { LineAxis } from '../game/powerups';
 
 interface BombAnimData {
   centerRow: number;
@@ -12,7 +13,8 @@ interface BombAnimData {
 }
 
 interface LineAnimData {
-  row: number;
+  axis: LineAxis;
+  index: number;
 }
 
 interface RotateAnimData {
@@ -23,9 +25,11 @@ interface UsePowerUpAnimationParams {
   grid: Grid;
   activePowerUp: PowerUpType | null;
   setActivePowerUp: (type: PowerUpType | null) => void;
-  usePowerUp: (type: PowerUpType) => boolean;
+  // What the Clear power-up empties: the row or the column of the cell the player taps
+  clearLineAxis: LineAxis;
+  consumePowerUp: (type: PowerUpType) => boolean;
   applyBombToGrid: (row: number, col: number) => void;
-  applyClearLineToGrid: (row: number) => void;
+  applyClearLineToGrid: (axis: LineAxis, index: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
   setShakeTrigger: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -34,7 +38,8 @@ export function usePowerUpAnimation({
   grid,
   activePowerUp,
   setActivePowerUp,
-  usePowerUp,
+  clearLineAxis,
+  consumePowerUp,
   applyBombToGrid,
   applyClearLineToGrid,
   rotatePieceInTray,
@@ -54,7 +59,7 @@ export function usePowerUpAnimation({
       if (animating) return;
 
       if (activePowerUp === 'bomb') {
-        if (usePowerUp('bomb')) {
+        if (consumePowerUp('bomb')) {
           // Collect affected cells that are filled
           const cells: { row: number; col: number }[] = [];
           for (let r = row - 1; r <= row + 1; r++) {
@@ -70,15 +75,15 @@ export function usePowerUpAnimation({
           soundManager.play('powerUp');
         }
       } else if (activePowerUp === 'clearLine') {
-        if (usePowerUp('clearLine')) {
-          setLineAnimData({ row });
+        if (consumePowerUp('clearLine')) {
+          setLineAnimData({ axis: clearLineAxis, index: clearLineAxis === 'row' ? row : col });
           setLineAnimTrigger((t) => t + 1);
           setActivePowerUp(null);
           soundManager.play('powerUp');
         }
       }
     },
-    [animating, activePowerUp, usePowerUp, grid, setActivePowerUp]
+    [animating, activePowerUp, consumePowerUp, grid, setActivePowerUp, clearLineAxis]
   );
 
   const handlePieceTap = useCallback(
@@ -86,7 +91,7 @@ export function usePowerUpAnimation({
       if (animating) return;
 
       if (activePowerUp === 'rotate') {
-        if (usePowerUp('rotate')) {
+        if (consumePowerUp('rotate')) {
           setRotateAnimData({ pieceIndex });
           setRotateAnimTrigger((t) => t + 1);
           setActivePowerUp(null);
@@ -94,7 +99,7 @@ export function usePowerUpAnimation({
         }
       }
     },
-    [animating, activePowerUp, usePowerUp, setActivePowerUp]
+    [animating, activePowerUp, consumePowerUp, setActivePowerUp]
   );
 
   const onBombComplete = useCallback(() => {
@@ -108,7 +113,7 @@ export function usePowerUpAnimation({
 
   const onLineComplete = useCallback(() => {
     if (lineAnimData) {
-      applyClearLineToGrid(lineAnimData.row);
+      applyClearLineToGrid(lineAnimData.axis, lineAnimData.index);
       hapticMedium();
     }
     setLineAnimData(null);

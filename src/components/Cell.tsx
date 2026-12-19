@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { COLORS } from '../utils/colors';
 import { useTheme } from '../utils/ThemeContext';
 
@@ -8,13 +8,18 @@ interface CellProps {
   size: number;
   isGhost?: boolean;
   isGhostValid?: boolean;
-  isClearing?: boolean;
+  // Color of the block this cell held before a line clear: drawn on top and animated away
+  clearingColor?: number;
+  // Changes on every line clear, so a cell cleared twice in a row animates again
+  clearId?: number;
+  reduceMotion?: boolean;
 }
 
-function Cell({ colorIndex, size, isGhost, isGhostValid, isClearing }: CellProps) {
+function Cell({ colorIndex, size, isGhost, isGhostValid, clearingColor, clearId, reduceMotion }: CellProps) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const opacityAnim = useRef(new Animated.Value(1)).current;
   const theme = useTheme();
+  const borderRadius = size * 0.15;
 
   const backgroundColor =
     isGhost
@@ -26,39 +31,46 @@ function Cell({ colorIndex, size, isGhost, isGhostValid, isClearing }: CellProps
       : theme.cellEmpty;
 
   useEffect(() => {
-    if (isClearing) {
-      const scaleComposite = Animated.sequence([
-        Animated.spring(scaleAnim, { toValue: 1.2, useNativeDriver: true, speed: 50 }),
-        Animated.timing(scaleAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-      ]);
-      const opacityComposite = Animated.timing(opacityAnim, { toValue: 0, duration: 300, useNativeDriver: true });
-      scaleComposite.start();
-      opacityComposite.start();
-      return () => {
-        scaleComposite.stop();
-        opacityComposite.stop();
-      };
-    } else {
-      scaleAnim.setValue(1);
-      opacityAnim.setValue(1);
-    }
-  }, [isClearing]);
+    if (!clearingColor) return;
+    scaleAnim.setValue(1);
+    opacityAnim.setValue(1);
+    const fade = Animated.timing(opacityAnim, { toValue: 0, duration: 300, useNativeDriver: true });
+    const animation = reduceMotion
+      ? fade
+      : Animated.parallel([
+          Animated.sequence([
+            Animated.spring(scaleAnim, { toValue: 1.2, useNativeDriver: true, speed: 50 }),
+            Animated.timing(scaleAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
+          ]),
+          fade,
+        ]);
+    animation.start();
+    return () => animation.stop();
+  }, [clearId, clearingColor, reduceMotion]);
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.cell,
-        {
-          width: size,
-          height: size,
-          backgroundColor,
-          borderRadius: size * 0.15,
-          transform: [{ scale: scaleAnim }],
-          opacity: opacityAnim,
-        },
+        { width: size, height: size, backgroundColor, borderRadius },
         colorIndex > 0 && !isGhost && styles.filledCell,
       ]}
-    />
+    >
+      {clearingColor ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: theme.blockColors[(clearingColor - 1) % theme.blockColors.length],
+              borderRadius,
+              opacity: opacityAnim,
+              transform: [{ scale: scaleAnim }],
+            },
+          ]}
+        />
+      ) : null}
+    </View>
   );
 }
 

@@ -9,7 +9,12 @@
     "shop": "SHOP",
     "achievements": "ACHIEVEMENTS",
     "scores": "SCORES",
-    "privacyPolicy": "Privacy policy"
+    "privacyPolicy": "Privacy policy",
+    "resume": "RESUME",
+    "newGame": "New game",
+    "resumeScore": "{{mode}} · {{score}} points",
+    "resumeLines_one": "{{mode}} · {{count}} line",
+    "resumeLines_other": "{{mode}} · {{count}} lines"
   },
   "game": {
     "level": "Lv.{{level}}",
@@ -18,7 +23,10 @@
   },
   "blitz": {
     "title": "BLITZ",
-    "mode": "Blitz"
+    "mode": "Blitz",
+    "pause": "Pause",
+    "paused": "PAUSED",
+    "resume": "RESUME"
   },
   "zen": {
     "title": "ZEN",
@@ -37,6 +45,12 @@
     "hint": "Use a power-up to keep going",
     "giveUp": "End game"
   },
+  "quit": {
+    "title": "Leave the game?",
+    "message": "The game will end and your score will be saved.",
+    "cancel": "Keep playing",
+    "confirm": "Leave"
+  },
   "shop": {
     "title": "SHOP",
     "powerUps": "Power-ups",
@@ -48,7 +62,7 @@
     "use": "USE",
     "free": "FREE",
     "bombDesc": "Clears a 3x3 area on the grid",
-    "clearLineDesc": "Clears an entire row",
+    "clearLineDesc": "Clears an entire row or column",
     "rotateDesc": "Rotate a piece 90 degrees"
   },
   "achievements": {
@@ -60,7 +74,9 @@
   "leaderboard": {
     "title": "LEADERBOARD",
     "noScores": "No scores yet!",
-    "playToRecord": "Play {{mode}} to set a record"
+    "playToRecord": "Play {{mode}} to set a record",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines"
   },
   "tutorial": {
     "skip": "Skip tutorial",
@@ -69,7 +85,7 @@
     "step1Title": "Welcome!",
     "step1Desc": "Block Puzzle Blast is a fun puzzle game.\nDrag and drop pieces to fill the grid!",
     "step2Title": "Place Pieces",
-    "step2Desc": "Drag pieces from the tray at the bottom\nand drop them on the grid.",
+    "step2Desc": "Drag pieces from the tray at the bottom\nand drop them on the grid.\nYou can also tap a piece, then a cell.",
     "step3Title": "Clear Lines",
     "step3Desc": "Complete a full row or column to clear it.\nCleared lines earn you points and coins!",
     "step4Title": "Combos & Streaks",
@@ -84,11 +100,14 @@
     "newBest": "NEW BEST!",
     "score": "Score",
     "best": "Best",
+    "lines": "Lines",
+    "objective": "Goal",
     "coinsEarned": "Coins Earned",
     "playAgain": "PLAY AGAIN",
     "share": "SHARE",
     "home": "HOME",
-    "shareMessage": "Score: {{score}} in {{mode}} mode on {{app}}. Can you beat it?"
+    "shareMessage": "Score: {{score}} in {{mode}} mode on {{app}}. Can you beat it?",
+    "shareDaily": "{{lines}}/{{objective}} lines in today's Daily Challenge on {{app}}. Can you beat it?"
   },
   "dailyReward": {
     "title": "DAILY REWARD",
@@ -106,7 +125,9 @@
   "powerUps": {
     "bomb": "Bomb",
     "clearLine": "Clear",
-    "rotate": "Rotate"
+    "rotate": "Rotate",
+    "row": "Row",
+    "column": "Column"
   },
   "score": {
     "best": "BEST",
@@ -292,6 +313,17 @@
     "claimMission": "Claim mission reward",
     "claimDailyReward": "Claim the daily reward of {{coins}} coins",
     "playAgain": "Play again",
-    "shareScore": "Share score"
+    "shareScore": "Share score",
+    "clearLineAxis": "Clear: {{axis}}. Tap to switch",
+    "piece_one": "Piece of {{count}} cell, {{width}} by {{height}}",
+    "piece_other": "Piece of {{count}} cells, {{width}} by {{height}}",
+    "pieceHint": "Tap to select it, then tap a grid cell to place it",
+    "cell": "Row {{row}}, column {{col}}, {{state}}",
+    "cellEmpty": "empty",
+    "cellFilled": "filled",
+    "placeHint": "Places the selected piece, centered on this cell",
+    "pieceDoesNotFit": "The piece does not fit here",
+    "resumeMode": "Resume the {{mode}} game",
+    "newGameMode": "New {{mode}} game"
   }
 }

@@ -1,7 +1,6 @@
 import { Grid } from './engine';
 import { PieceShape } from './pieces';
 import { GRID_SIZE } from '../constants/config';
-import { PowerUpType, POWERUP_COSTS } from '../constants/config';
 
 export function applyBomb(grid: Grid, centerRow: number, centerCol: number): Grid {
   const newGrid = grid.map((r) => [...r]);
@@ -14,6 +13,9 @@ export function applyBomb(grid: Grid, centerRow: number, centerCol: number): Gri
   }
   return newGrid;
 }
+
+// The Clear power-up empties a whole row or a whole column, the player's choice
+export type LineAxis = 'row' | 'col';
 
 export function applyClearRow(grid: Grid, row: number): Grid {
   if (row < 0 || row >= GRID_SIZE) return grid;
@@ -33,6 +35,10 @@ export function applyClearColumn(grid: Grid, col: number): Grid {
   return newGrid;
 }
 
+export function applyClearLine(grid: Grid, axis: LineAxis, index: number): Grid {
+  return axis === 'row' ? applyClearRow(grid, index) : applyClearColumn(grid, index);
+}
+
 export function rotatePiece(piece: PieceShape): PieceShape {
   const rows = piece.shape.length;
   const cols = piece.shape[0].length;
@@ -50,8 +56,4 @@ export function rotatePiece(piece: PieceShape): PieceShape {
     ...piece,
     shape: rotated,
   };
-}
-
-export function getPowerUpCost(type: PowerUpType): number {
-  return POWERUP_COSTS[type];
 }

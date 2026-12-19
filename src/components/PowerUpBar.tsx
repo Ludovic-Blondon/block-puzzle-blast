@@ -2,12 +2,17 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { PowerUpType } from '../constants/config';
+import { LineAxis } from '../game/powerups';
 
 interface PowerUpBarProps {
   powerUps: Record<PowerUpType, number>;
   activePowerUp: PowerUpType | null;
   onSelect: (type: PowerUpType) => void;
+  // Shown next to the Clear power-up while it is active, to switch between row and column
+  clearLineAxis: LineAxis;
+  onToggleClearLineAxis: () => void;
 }
 
 const POWERUP_INFO: Record<PowerUpType, { icon: string; labelKey: string }> = {
@@ -16,7 +21,8 @@ const POWERUP_INFO: Record<PowerUpType, { icon: string; labelKey: string }> = {
   rotate: { icon: '🔄', labelKey: 'powerUps.rotate' },
 };
 
-function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
+function PowerUpBar({ powerUps, activePowerUp, onSelect, clearLineAxis, onToggleClearLineAxis }: PowerUpBarProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   return (
     <View style={styles.container}>
@@ -25,7 +31,7 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
         const count = powerUps[type];
         const isActive = activePowerUp === type;
 
-        return (
+        const button = (
           <Pressable
             key={type}
             style={[styles.button, isActive && styles.activeButton, count === 0 && styles.disabledButton]}
@@ -44,6 +50,23 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
             </View>
           </Pressable>
         );
+        if (type !== 'clearLine' || !isActive) return button;
+
+        const axisName = t(clearLineAxis === 'row' ? 'powerUps.row' : 'powerUps.column');
+        return (
+          <React.Fragment key={type}>
+            {button}
+            <Pressable
+              style={[styles.button, styles.axisButton]}
+              onPress={onToggleClearLineAxis}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.clearLineAxis', { axis: axisName })}
+            >
+              <Text style={styles.icon}>{clearLineAxis === 'row' ? '↔️' : '↕️'}</Text>
+              <Text style={styles.label}>{axisName}</Text>
+            </Pressable>
+          </React.Fragment>
+        );
       })}
     </View>
   );
@@ -51,7 +74,7 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
 
 export default React.memo(PowerUpBar);
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -60,20 +83,27 @@ const styles = StyleSheet.create({
   },
   button: {
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
+    // Always there, so that selecting a power-up does not resize the bar (and the grid with it)
+    borderWidth: 2,
+    borderColor: 'transparent',
     minWidth: 70,
     position: 'relative',
   },
   activeButton: {
-    backgroundColor: COLORS.accent,
-    borderWidth: 2,
+    backgroundColor: theme.accent,
     borderColor: COLORS.accentGold,
   },
   disabledButton: {
     opacity: 0.4,
+  },
+  axisButton: {
+    minWidth: 0,
+    paddingHorizontal: 10,
+    borderColor: COLORS.accentGold,
   },
   icon: {
     fontSize: 24,
@@ -100,7 +130,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: COLORS.background,
+    color: theme.background,
     fontSize: 11,
     fontWeight: '800',
   },

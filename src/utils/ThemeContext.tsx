@@ -3,7 +3,7 @@ import { usePlayerStore } from '../store/playerStore';
 import { getThemeById, Theme } from '../constants/themes';
 import { COLORS, BLOCK_COLORS } from './colors';
 
-interface ThemeColors {
+export interface ThemeColors {
   background: string;
   backgroundLight: string;
   surface: string;
@@ -71,4 +71,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
 export function useTheme(): ThemeColors {
   return useContext(ThemeContext);
+}
+
+// Styles that follow the active theme: createStyles is declared once, next to the component, and the
+// styles are only built again when the theme changes
+export function useThemedStyles<T>(createStyles: (theme: ThemeColors) => T): T {
+  const theme = useTheme();
+  return useMemo(() => createStyles(theme), [theme, createStyles]);
 }

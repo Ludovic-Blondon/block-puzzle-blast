@@ -9,7 +9,12 @@
     "shop": "BOUTIQUE",
     "achievements": "SUCCÈS",
     "scores": "SCORES",
-    "privacyPolicy": "Politique de confidentialité"
+    "privacyPolicy": "Politique de confidentialité",
+    "resume": "REPRENDRE",
+    "newGame": "Nouvelle partie",
+    "resumeScore": "{{mode}} · {{score}} points",
+    "resumeLines_one": "{{mode}} · {{count}} ligne",
+    "resumeLines_other": "{{mode}} · {{count}} lignes"
   },
   "game": {
     "level": "Nv.{{level}}",
@@ -18,7 +23,10 @@
   },
   "blitz": {
     "title": "BLITZ",
-    "mode": "Blitz"
+    "mode": "Blitz",
+    "pause": "Mettre en pause",
+    "paused": "PAUSE",
+    "resume": "REPRENDRE"
   },
   "zen": {
     "title": "ZEN",
@@ -37,6 +45,12 @@
     "hint": "Utilise un bonus pour continuer",
     "giveUp": "Terminer"
   },
+  "quit": {
+    "title": "Quitter la partie ?",
+    "message": "La partie sera terminée et ton score enregistré.",
+    "cancel": "Continuer",
+    "confirm": "Quitter"
+  },
   "shop": {
     "title": "BOUTIQUE",
     "powerUps": "Bonus",
@@ -48,7 +62,7 @@
     "use": "UTILISER",
     "free": "GRATUIT",
     "bombDesc": "Détruit une zone 3x3 sur la grille",
-    "clearLineDesc": "Efface une rangée entière",
+    "clearLineDesc": "Efface une ligne ou une colonne entière",
     "rotateDesc": "Pivote une pièce de 90 degrés"
   },
   "achievements": {
@@ -60,7 +74,9 @@
   "leaderboard": {
     "title": "CLASSEMENT",
     "noScores": "Aucun score !",
-    "playToRecord": "Joue en {{mode}} pour établir un record"
+    "playToRecord": "Joue en {{mode}} pour établir un record",
+    "lines_one": "{{count}} ligne",
+    "lines_other": "{{count}} lignes"
   },
   "tutorial": {
     "skip": "Passer le tutoriel",
@@ -69,7 +85,7 @@
     "step1Title": "Bienvenue !",
     "step1Desc": "Block Puzzle Blast est un jeu de puzzle amusant.\nGlisse et dépose les pièces pour remplir la grille !",
     "step2Title": "Place les pièces",
-    "step2Desc": "Fais glisser les pièces depuis le plateau en bas\net dépose-les sur la grille.",
+    "step2Desc": "Fais glisser les pièces depuis le plateau en bas\net dépose-les sur la grille.\nTu peux aussi toucher une pièce, puis une case.",
     "step3Title": "Efface des lignes",
     "step3Desc": "Complète une rangée ou colonne pour l'effacer.\nLes lignes effacées rapportent des points et des pièces !",
     "step4Title": "Combos et séries",
@@ -84,11 +100,14 @@
     "newBest": "NOUVEAU RECORD !",
     "score": "Score",
     "best": "Record",
+    "lines": "Lignes",
+    "objective": "Objectif",
     "coinsEarned": "Pièces gagnées",
     "playAgain": "REJOUER",
     "share": "PARTAGER",
     "home": "ACCUEIL",
-    "shareMessage": "Score : {{score}} en mode {{mode}} sur {{app}}. Tu peux faire mieux ?"
+    "shareMessage": "Score : {{score}} en mode {{mode}} sur {{app}}. Tu peux faire mieux ?",
+    "shareDaily": "{{lines}}/{{objective}} lignes au Défi du jour sur {{app}}. Tu peux faire mieux ?"
   },
   "dailyReward": {
     "title": "RÉCOMPENSE DU JOUR",
@@ -106,7 +125,9 @@
   "powerUps": {
     "bomb": "Bombe",
     "clearLine": "Effacer",
-    "rotate": "Rotation"
+    "rotate": "Rotation",
+    "row": "Ligne",
+    "column": "Colonne"
   },
   "score": {
     "best": "RECORD",
@@ -292,6 +313,17 @@
     "claimMission": "Récupérer la récompense de la mission",
     "claimDailyReward": "Récupérer la récompense du jour, {{coins}} pièces",
     "playAgain": "Rejouer",
-    "shareScore": "Partager le score"
+    "shareScore": "Partager le score",
+    "clearLineAxis": "Effacer : {{axis}}. Toucher pour changer",
+    "piece_one": "Pièce de {{count}} case, {{width}} sur {{height}}",
+    "piece_other": "Pièce de {{count}} cases, {{width}} sur {{height}}",
+    "pieceHint": "Touchez pour la sélectionner, puis touchez une case de la grille pour la poser",
+    "cell": "Ligne {{row}}, colonne {{col}}, {{state}}",
+    "cellEmpty": "vide",
+    "cellFilled": "occupée",
+    "placeHint": "Pose la pièce sélectionnée, centrée sur cette case",
+    "pieceDoesNotFit": "La pièce ne rentre pas ici",
+    "resumeMode": "Reprendre la partie en mode {{mode}}",
+    "newGameMode": "Nouvelle partie en mode {{mode}}"
   }
 }

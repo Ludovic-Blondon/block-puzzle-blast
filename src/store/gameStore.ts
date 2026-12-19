@@ -6,18 +6,22 @@ import {
   placePiece,
   clearLines,
   isGameOver,
+  drawPlayablePieces,
   ClearResult,
 } from '../game/engine';
-import { PieceShape, getRandomPieces, getSeededRandomPieces } from '../game/pieces';
+import { PieceShape, getSeededRandomPieces } from '../game/pieces';
 import { calculateScore, ScoreResult } from '../game/scoring';
 import { BLOCK_COLORS } from '../utils/colors';
-import { applyBomb, applyClearRow, rotatePiece } from '../game/powerups';
+import { applyBomb, applyClearLine, rotatePiece, LineAxis } from '../game/powerups';
 import { GameMode, GRID_SIZE, BLITZ_DURATION, BLITZ_COMBO_TIME_BONUS, LEVEL_THRESHOLD } from '../constants/config';
+import { usePlayerStore } from './playerStore';
+import { getTodayKey } from '../utils/date';
+import { getDailyChallenge } from '../game/daily';
+import { SavedGame, SavedGames, readSavedGames, writeSavedGames, flushSavedGames } from './savedGames';
 
 export interface GamePiece {
   piece: PieceShape;
   colorIndex: number;
-  placed: boolean;
 }
 
 interface GameState {
@@ -30,17 +34,27 @@ interface GameState {
   isStuck: boolean;
   lastClearResult: ClearResult | null;
   lastScoreResult: ScoreResult | null;
+  // Increments on every line clear, so the board replays its clear animation each time
+  clearId: number;
+  movesPlayed: number;
+  // Coins earned during this game (classic & blitz), shown on the game over screen
+  sessionCoins: number;
+  // Set when the game ends: the best score is already updated by then
+  isNewBest: boolean;
+  // Guards against granting the end-of-game rewards twice (game over, then quit)
+  resultRecorded: boolean;
 
   // Game mode
   mode: GameMode;
 
   // Classic mode: levels
   level: number;
-  lastLevel: number; // Track for level-up detection
 
   // Blitz mode
   timeRemaining: number;
   timerRunning: boolean;
+  // Blitz: stopped by the player, or because the app went to the background, until they resume
+  isPaused: boolean;
 
   // Zen mode
   zenLinesCleared: number;
@@ -51,25 +65,44 @@ interface GameState {
   dailyMovesLeft: number;
   dailyObjective: number;
   dailyLinesCleared: number;
+  dailyCompleted: boolean;
+  // Whether this run earned the daily reward (only the first success of the day does)
+  dailyRewarded: boolean;
+
+  // Unfinished games, saved after every move, to resume after the app was closed
+  savedGames: SavedGames;
+  savedGamesLoaded: boolean;
 
   // Actions
+  loadSavedGames: () => Promise<void>;
+  // Starting over abandons the saved game of this mode: its result counts, as when quitting it
   startNewGame: (mode?: GameMode) => void;
+  // Continues the saved game of this mode, false if there is none
+  resumeGame: (mode: GameMode) => boolean;
+  // Writes the saved games now: the app is going to the background and may be closed there
+  saveGameNow: () => Promise<void>;
+  pauseGame: () => void;
+  unpauseGame: () => void;
   tryPlacePiece: (pieceIndex: number, row: number, col: number) => boolean;
   checkGameOver: () => void;
   endGame: () => void;
+  // Leaving mid-game: records the result like a game over, without showing the game over screen
+  quitGame: () => void;
+  setTimerPaused: (paused: boolean) => void;
   applyBombToGrid: (row: number, col: number) => void;
-  applyClearLineToGrid: (row: number) => void;
+  applyClearLineToGrid: (axis: LineAxis, index: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
   tickTimer: () => void;
   zenPartialClear: () => void;
 }
 
-function generateNewPieces(): GamePiece[] {
-  const pieces = getRandomPieces(3);
+// Classic, blitz and zen sets always have a piece that fits. Daily sets cannot depend on the grid:
+// every player gets the same ones.
+function generateNewPieces(grid: Grid): GamePiece[] {
+  const pieces = drawPlayablePieces(grid, 3);
   return pieces.map((piece) => ({
     piece,
     colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length) + 1,
-    placed: false,
   }));
 }
 
@@ -78,46 +111,127 @@ function generateSeededPieces(seed: string, index: number): GamePiece[] {
   return pieces.map((piece) => ({
     piece,
     colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length) + 1,
-    placed: false,
   }));
-}
-
-function getDailySeed(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 // Lock to prevent concurrent tryPlacePiece calls
 let placementLock = false;
 
+function toSavedGame(state: GameState): SavedGame {
+  return {
+    mode: state.mode,
+    grid: state.grid,
+    currentPieces: state.currentPieces,
+    score: state.score,
+    streak: state.streak,
+    movesPlayed: state.movesPlayed,
+    sessionCoins: state.sessionCoins,
+    level: state.level,
+    timeRemaining: state.timeRemaining,
+    zenLinesCleared: state.zenLinesCleared,
+    dailySeed: state.dailySeed,
+    dailySetIndex: state.dailySetIndex,
+    dailyMovesLeft: state.dailyMovesLeft,
+    dailyObjective: state.dailyObjective,
+    dailyLinesCleared: state.dailyLinesCleared,
+    dailyCompleted: state.dailyCompleted,
+    dailyRewarded: state.dailyRewarded,
+  };
+}
+
+function setSavedGames(savedGames: SavedGames) {
+  useGameStore.setState({ savedGames });
+  writeSavedGames(savedGames);
+}
+
+// The game ended or was left: there is nothing to resume
+function forgetGame(mode: GameMode) {
+  const { savedGames } = useGameStore.getState();
+  if (!savedGames[mode]) return;
+  const remaining = { ...savedGames };
+  delete remaining[mode];
+  setSavedGames(remaining);
+}
+
+// Grants the end-of-game rewards (best score, XP, leaderboard) once per game and returns the state to
+// apply in the same update. Zen has no end, and a game left before any move has nothing to record.
+function recordResult(): Partial<GameState> {
+  const { resultRecorded, movesPlayed, mode, score, dailyLinesCleared } = useGameStore.getState();
+  if (resultRecorded || mode === 'zen' || movesPlayed === 0) return {};
+  const { isNewBest } = usePlayerStore
+    .getState()
+    .recordGameResult(mode, mode === 'daily' ? dailyLinesCleared : score);
+  return { resultRecorded: true, isNewBest };
+}
+
+function finishGame(extra: Partial<GameState> = {}) {
+  if (useGameStore.getState().isGameOver) return;
+  useGameStore.setState({
+    ...extra,
+    ...recordResult(),
+    isGameOver: true,
+    isStuck: false,
+    timerRunning: false,
+    isPaused: false,
+  });
+  forgetGame(useGameStore.getState().mode);
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   grid: createEmptyGrid(),
-  currentPieces: generateNewPieces(),
+  currentPieces: generateNewPieces(createEmptyGrid()),
   score: 0,
   streak: 0,
   isGameOver: false,
   isStuck: false,
   lastClearResult: null,
   lastScoreResult: null,
+  clearId: 0,
+  movesPlayed: 0,
+  sessionCoins: 0,
+  isNewBest: false,
+  resultRecorded: false,
 
   mode: 'classic',
   level: 1,
-  lastLevel: 1,
 
   timeRemaining: BLITZ_DURATION,
   timerRunning: false,
+  isPaused: false,
 
   zenLinesCleared: 0,
 
-  dailySeed: getDailySeed(),
+  dailySeed: getTodayKey(),
   dailySetIndex: 0,
-  dailyMovesLeft: 15,
-  dailyObjective: 8,
+  dailyMovesLeft: getDailyChallenge(getTodayKey()).moves,
+  dailyObjective: getDailyChallenge(getTodayKey()).objective,
   dailyLinesCleared: 0,
+  dailyCompleted: false,
+  dailyRewarded: false,
+
+  savedGames: {},
+  savedGamesLoaded: false,
+
+  loadSavedGames: async () => {
+    const savedGames = await readSavedGames(getTodayKey());
+    set({ savedGames, savedGamesLoaded: true });
+  },
 
   startNewGame: (mode = 'classic') => {
-    const seed = getDailySeed();
-    const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces();
+    const seed = getTodayKey();
+    const saved = get().savedGames[mode];
+    if (saved) {
+      // Zen has no result, and yesterday's daily challenge is not today's
+      if (mode !== 'zen' && !(mode === 'daily' && saved.dailySeed !== seed)) {
+        usePlayerStore
+          .getState()
+          .recordGameResult(mode, mode === 'daily' ? saved.dailyLinesCleared : saved.score);
+      }
+      forgetGame(mode);
+    }
+
+    const challenge = getDailyChallenge(seed);
+    const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces(createEmptyGrid());
 
     set({
       grid: createEmptyGrid(),
@@ -128,18 +242,68 @@ export const useGameStore = create<GameState>((set, get) => ({
       isStuck: false,
       lastClearResult: null,
       lastScoreResult: null,
+      movesPlayed: 0,
+      sessionCoins: 0,
+      isNewBest: false,
+      resultRecorded: false,
       mode,
       level: 1,
-      lastLevel: 1,
       timeRemaining: BLITZ_DURATION,
       timerRunning: mode === 'blitz',
+      isPaused: false,
       zenLinesCleared: 0,
       dailySeed: seed,
       dailySetIndex: 0,
-      dailyMovesLeft: 15,
-      dailyObjective: 8,
+      dailyMovesLeft: challenge.moves,
+      dailyObjective: challenge.objective,
       dailyLinesCleared: 0,
+      dailyCompleted: false,
+      dailyRewarded: false,
     });
+    usePlayerStore.getState().incrementGamesPlayed();
+  },
+
+  resumeGame: (mode) => {
+    const saved = get().savedGames[mode];
+    if (!saved) return false;
+    set({
+      ...saved,
+      isGameOver: false,
+      isStuck: false,
+      lastClearResult: null,
+      lastScoreResult: null,
+      isNewBest: false,
+      resultRecorded: false,
+      // Blitz comes back paused: the clock starts again when the player is ready
+      isPaused: mode === 'blitz',
+      timerRunning: false,
+    });
+    get().checkGameOver();
+    return true;
+  },
+
+  saveGameNow: () => {
+    const state = get();
+    let { savedGames } = state;
+    // The blitz clock does not save every second: save the time left now. A game that was left has no
+    // save any more, and must not get one back.
+    if (savedGames[state.mode] && !state.isGameOver) {
+      savedGames = { ...savedGames, [state.mode]: toSavedGame(state) };
+      set({ savedGames });
+    }
+    return flushSavedGames(savedGames);
+  },
+
+  pauseGame: () => {
+    const { mode, isGameOver, timeRemaining } = get();
+    if (mode !== 'blitz' || isGameOver || timeRemaining <= 0) return;
+    set({ isPaused: true, timerRunning: false });
+  },
+
+  unpauseGame: () => {
+    if (!get().isPaused) return;
+    set({ isPaused: false });
+    get().setTimerPaused(false);
   },
 
   tryPlacePiece: (pieceIndex: number, row: number, col: number) => {
@@ -147,9 +311,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     placementLock = true;
 
     try {
-      const { grid, currentPieces, score, streak, mode, dailyMovesLeft, dailyLinesCleared, dailySeed, dailySetIndex, zenLinesCleared } = get();
+      const {
+        grid, currentPieces, score, streak, mode, movesPlayed, clearId, sessionCoins,
+        dailyMovesLeft, dailyLinesCleared, dailyObjective, dailyCompleted, dailySeed, dailySetIndex,
+        zenLinesCleared,
+      } = get();
       const gamePiece = currentPieces[pieceIndex];
-      if (!gamePiece || gamePiece.placed) return false;
+      if (!gamePiece) return false;
+
+      // A drag can end after the game did (blitz time out): its result is already recorded
+      if (get().isGameOver) return false;
 
       // Daily: check moves remaining
       if (mode === 'daily' && dailyMovesLeft <= 0) return false;
@@ -166,7 +337,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         newStreak
       );
 
-      // Mark piece as placed
+      // Placed pieces leave an empty slot in the tray
       const newPieces = [...currentPieces];
       newPieces[pieceIndex] = null;
 
@@ -180,7 +351,7 @@ export const useGameStore = create<GameState>((set, get) => ({
           nextDailySetIndex = dailySetIndex + 1;
           finalPieces = generateSeededPieces(dailySeed, nextDailySetIndex);
         } else {
-          finalPieces = generateNewPieces();
+          finalPieces = generateNewPieces(clearResult.grid);
         }
       } else {
         finalPieces = newPieces;
@@ -204,23 +375,45 @@ export const useGameStore = create<GameState>((set, get) => ({
         lastClearResult: clearResult,
         lastScoreResult: scoreResult,
         level: newLevel,
+        movesPlayed: movesPlayed + 1,
       };
+
+      if (clearResult.linesCleared > 0) {
+        updates.clearId = clearId + 1;
+      }
+
+      if (mode === 'classic' || mode === 'blitz') {
+        updates.sessionCoins = sessionCoins + scoreResult.coinsEarned;
+      }
 
       if (mode === 'blitz' && timeBonus > 0) {
         updates.timeRemaining = get().timeRemaining + timeBonus;
       }
 
+      let dailyObjectiveReached = false;
       if (mode === 'daily') {
         updates.dailyMovesLeft = dailyMovesLeft - 1;
         updates.dailyLinesCleared = dailyLinesCleared + clearResult.linesCleared;
         updates.dailySetIndex = nextDailySetIndex;
+        dailyObjectiveReached = !dailyCompleted && updates.dailyLinesCleared >= dailyObjective;
       }
 
       if (mode === 'zen') {
         updates.zenLinesCleared = zenLinesCleared + clearResult.linesCleared;
       }
 
-      set(updates as any);
+      set(updates);
+
+      const player = usePlayerStore.getState();
+      player.recordPlacement(mode, {
+        linesCleared: clearResult.linesCleared,
+        points: scoreResult.points,
+        coinsEarned: scoreResult.coinsEarned,
+        streak: newStreak,
+      });
+      if (dailyObjectiveReached) {
+        set({ dailyCompleted: true, dailyRewarded: player.claimDailyChallengeReward() });
+      }
 
       // Check game over after state update (synchronously, so no render sees a stale stuck state)
       get().checkGameOver();
@@ -248,15 +441,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     // Daily mode: game over when no moves left, or when no piece fits (no power-ups in this mode)
     if (mode === 'daily') {
-      if (dailyMovesLeft <= 0 || stuck) {
-        set({ isGameOver: true });
-      }
+      if (dailyMovesLeft <= 0 || stuck) finishGame();
       return;
     }
 
     // Blitz mode: game over when time runs out (handled by tickTimer)
     if (mode === 'blitz' && timeRemaining <= 0) {
-      set({ isGameOver: true, isStuck: false, timerRunning: false });
+      finishGame();
       return;
     }
 
@@ -265,8 +456,21 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   endGame: () => {
+    finishGame();
+  },
+
+  quitGame: () => {
     if (get().isGameOver) return;
-    set({ isGameOver: true, isStuck: false, timerRunning: false });
+    set({ ...recordResult(), timerRunning: false, isPaused: false });
+    forgetGame(get().mode);
+  },
+
+  setTimerPaused: (paused) => {
+    const { mode, isGameOver, timeRemaining, isPaused } = get();
+    if (mode !== 'blitz' || isGameOver || timeRemaining <= 0) return;
+    // The pause screen keeps the clock stopped until the player resumes
+    if (!paused && isPaused) return;
+    set({ timerRunning: !paused });
   },
 
   applyBombToGrid: (row, col) => {
@@ -276,9 +480,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().checkGameOver();
   },
 
-  applyClearLineToGrid: (row) => {
+  applyClearLineToGrid: (axis, index) => {
     const { grid } = get();
-    const newGrid = applyClearRow(grid, row);
+    const newGrid = applyClearLine(grid, axis, index);
     set({ grid: newGrid });
     get().checkGameOver();
   },
@@ -301,7 +505,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const newTime = timeRemaining - 1;
     if (newTime <= 0) {
-      set({ timeRemaining: 0, isGameOver: true, timerRunning: false });
+      finishGame({ timeRemaining: 0 });
     } else {
       set({ timeRemaining: newTime });
     }
@@ -326,3 +530,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ grid: newGrid });
   },
 }));
+
+// Every change to the board (a move, a power-up) saves the unfinished game. A game ended or left is not
+// saved, nor one where nothing was played yet, nor any before the saves were read (it would overwrite
+// the other modes' games).
+useGameStore.subscribe((state, prev) => {
+  if (state.grid === prev.grid && state.currentPieces === prev.currentPieces) return;
+  if (!state.savedGamesLoaded || state.isGameOver || state.resultRecorded || state.movesPlayed === 0) return;
+  setSavedGames({ ...state.savedGames, [state.mode]: toSavedGame(state) });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyBomb, applyClearRow, applyClearColumn, rotatePiece, getPowerUpCost } from '../powerups';
+import { applyBomb, applyClearRow, applyClearColumn, applyClearLine, rotatePiece } from '../powerups';
 import { createEmptyGrid, Grid } from '../engine';
 import { PIECES, PieceShape } from '../pieces';
 import { GRID_SIZE } from '../../constants/config';
@@ -73,8 +73,15 @@ describe('applyClearColumn', () => {
 
   it('returns unchanged grid for out of bounds', () => {
     const grid = createFullGrid();
-    const result = applyClearColumn(grid, 10);
-    expect(result).toEqual(grid);
+    expect(applyClearColumn(grid, 10)).toEqual(grid);
+  });
+});
+
+describe('applyClearLine', () => {
+  it('clears the row or the column the player chose', () => {
+    const grid = createFullGrid();
+    expect(applyClearLine(grid, 'row', 2)).toEqual(applyClearRow(grid, 2));
+    expect(applyClearLine(grid, 'col', 2)).toEqual(applyClearColumn(grid, 2));
   });
 });
 
@@ -100,13 +107,5 @@ describe('rotatePiece', () => {
     const rotated = rotatePiece(h3);
     expect(rotated.id).toBe(h3.id);
     expect(rotated.name).toBe(h3.name);
-  });
-});
-
-describe('getPowerUpCost', () => {
-  it('returns correct costs', () => {
-    expect(getPowerUpCost('bomb')).toBe(200);
-    expect(getPowerUpCost('clearLine')).toBe(150);
-    expect(getPowerUpCost('rotate')).toBe(100);
   });
 });

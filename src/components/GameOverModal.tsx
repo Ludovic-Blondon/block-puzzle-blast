@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Modal, Animated, Share } from 'react
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 
 interface GameOverModalProps {
   visible: boolean;
@@ -11,6 +12,8 @@ interface GameOverModalProps {
   isNewBest: boolean;
   coinsEarned: number;
   modeName?: string;
+  // Daily challenge: score is the lines cleared, bestScore the objective and isNewBest its success
+  isDaily?: boolean;
   onPlayAgain: () => void;
   onGoHome: () => void;
 }
@@ -22,9 +25,11 @@ export default function GameOverModal({
   isNewBest,
   coinsEarned,
   modeName,
+  isDaily = false,
   onPlayAgain,
   onGoHome,
 }: GameOverModalProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const classicName = t('game.classic');
   const mode = modeName ?? classicName;
@@ -46,12 +51,11 @@ export default function GameOverModal({
 
   const handleShare = async () => {
     try {
+      const app = Constants.expoConfig?.name ?? 'Block Puzzle Blast';
       await Share.share({
-        message: t('gameOver.shareMessage', {
-          score: score.toLocaleString(),
-          mode,
-          app: Constants.expoConfig?.name ?? 'Block Puzzle Blast',
-        }),
+        message: isDaily
+          ? t('gameOver.shareDaily', { lines: score, objective: bestScore, app })
+          : t('gameOver.shareMessage', { score: score.toLocaleString(), mode, app }),
       });
     } catch {
       // Sharing not available
@@ -65,15 +69,17 @@ export default function GameOverModal({
           <Text style={styles.title}>{t('gameOver.title')}</Text>
           {mode !== classicName && <Text style={styles.modeLabel}>{mode}</Text>}
 
-          {isNewBest && <Text style={styles.newBest}>{t('gameOver.newBest')}</Text>}
+          {isNewBest && (
+            <Text style={styles.newBest}>{isDaily ? t('daily.challengeComplete') : t('gameOver.newBest')}</Text>
+          )}
 
           <View style={styles.scoreContainer}>
             <View style={styles.scoreRow}>
-              <Text style={styles.scoreLabel}>{t('gameOver.score')}</Text>
+              <Text style={styles.scoreLabel}>{isDaily ? t('gameOver.lines') : t('gameOver.score')}</Text>
               <Text style={styles.scoreValue}>{score.toLocaleString()}</Text>
             </View>
             <View style={styles.scoreRow}>
-              <Text style={styles.scoreLabel}>{t('gameOver.best')}</Text>
+              <Text style={styles.scoreLabel}>{isDaily ? t('gameOver.objective') : t('gameOver.best')}</Text>
               <Text style={styles.bestValue}>{bestScore.toLocaleString()}</Text>
             </View>
             <View style={styles.divider} />
@@ -101,7 +107,7 @@ export default function GameOverModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: COLORS.overlay,
@@ -109,13 +115,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modal: {
-    backgroundColor: COLORS.backgroundLight,
+    backgroundColor: theme.backgroundLight,
     borderRadius: 24,
     padding: 32,
     width: '85%',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.surfaceLight,
+    borderColor: theme.surfaceLight,
   },
   title: {
     fontSize: 32,
@@ -169,11 +175,11 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: COLORS.surfaceLight,
+    backgroundColor: theme.surfaceLight,
     marginVertical: 8,
   },
   playButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     paddingHorizontal: 48,
     paddingVertical: 16,
     borderRadius: 16,

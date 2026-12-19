@@ -1,3 +1,6 @@
+// Hermes on iOS has no Intl.PluralRules: without it i18next falls back to the English rule, which
+// gets French wrong for 0 ("0 lignes" instead of "0 ligne")
+import 'intl-pluralrules';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { getLocales } from 'expo-localization';

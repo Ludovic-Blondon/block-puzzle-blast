@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, AppState } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { usePlayerStore } from '../src/store/playerStore';
-import { COLORS } from '../src/utils/colors';
+import { useGameStore } from '../src/store/gameStore';
+import { getThemeById } from '../src/constants/themes';
 import { ThemeProvider } from '../src/utils/ThemeContext';
 import ErrorBoundary from '../src/components/ErrorBoundary';
+import AchievementToastHost from '../src/components/AchievementToastHost';
 import { soundManager } from '../src/audio/SoundManager';
 import '../src/locales/i18n';
 
@@ -14,12 +16,25 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const loadData = usePlayerStore((s) => s.loadData);
-  const loaded = usePlayerStore((s) => s.loaded);
+  const playerLoaded = usePlayerStore((s) => s.loaded);
+  const savedGamesLoaded = useGameStore((s) => s.savedGamesLoaded);
+  const loaded = playerLoaded && savedGamesLoaded;
   const soundEnabled = usePlayerStore((s) => s.soundEnabled);
+  // Shown behind the screens while they slide: the theme provider is rendered below, read it here
+  const background = usePlayerStore((s) => getThemeById(s.activeTheme).background);
 
   useEffect(() => {
     loadData();
+    useGameStore.getState().loadSavedGames();
     soundManager.init();
+  }, []);
+
+  // The app may be closed while in the background: write the unfinished game now
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') useGameStore.getState().saveGameNow();
+    });
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
@@ -37,12 +52,12 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: background }]}>
           <StatusBar style="light" />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: COLORS.background },
+              contentStyle: { backgroundColor: background },
               animation: 'slide_from_right',
             }}
           >
@@ -55,6 +70,7 @@ export default function RootLayout() {
             <Stack.Screen name="achievements" />
             <Stack.Screen name="leaderboard" />
           </Stack>
+          <AchievementToastHost />
         </View>
       </ThemeProvider>
     </ErrorBoundary>
@@ -64,6 +80,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
 });

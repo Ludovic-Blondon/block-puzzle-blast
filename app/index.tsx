@@ -1,19 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated, ScrollView, Linking } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Animated, ScrollView, Linking, AppState } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
-import { COLORS } from '../src/utils/colors';
+import { useGameStore } from '../src/store/gameStore';
+import { COLORS, withAlpha } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { MODE_CONFIGS, GameMode, getLevelForXP, PRIVACY_POLICY_URL } from '../src/constants/config';
 import DailyReward from '../src/components/DailyReward';
 import MissionPanel from '../src/components/MissionPanel';
 import { hapticMedium } from '../src/utils/haptics';
+import { getTodayKey } from '../src/utils/date';
+import { SavedGame } from '../src/store/savedGames';
 
 const MODES: GameMode[] = ['classic', 'blitz', 'zen', 'daily'];
 
 export default function HomeScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const {
@@ -23,12 +31,32 @@ export default function HomeScreen() {
     loaded,
     canClaimDailyReward,
     claimDailyReward,
+    refreshMissions,
     hasCompletedTutorial,
     soundEnabled,
     setSoundEnabled,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      bestScore: s.bestScore,
+      coins: s.coins,
+      xp: s.xp,
+      loaded: s.loaded,
+      canClaimDailyReward: s.canClaimDailyReward,
+      claimDailyReward: s.claimDailyReward,
+      refreshMissions: s.refreshMissions,
+      hasCompletedTutorial: s.hasCompletedTutorial,
+      soundEnabled: s.soundEnabled,
+      setSoundEnabled: s.setSoundEnabled,
+    }))
+  );
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode>('classic');
+
+  // An unfinished game of the selected mode (the app was closed, or zen was left) can be resumed.
+  // Yesterday's daily challenge cannot: the app may stay open past midnight.
+  const savedGame = useGameStore((s) => s.savedGames[selectedMode]);
+  const resumableGame =
+    savedGame && (selectedMode !== 'daily' || savedGame.dailySeed === getTodayKey()) ? savedGame : null;
 
   const headerAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
@@ -49,11 +77,30 @@ export default function HomeScreen() {
     }).start();
   }, []);
 
-  useEffect(() => {
-    if (loaded && canClaimDailyReward()) {
-      setTimeout(() => setShowDailyReward(true), 500);
-    }
-  }, [loaded]);
+  // The app can stay in memory for days: check for a new day (missions, daily reward) whenever this
+  // screen is shown again and whenever the app comes back to the foreground. Leaving the screen
+  // cancels the pending reward popup, so it never opens over the tutorial or a game.
+  useFocusEffect(
+    useCallback(() => {
+      if (!loaded) return;
+      let rewardTimer: ReturnType<typeof setTimeout> | undefined;
+      const checkNewDay = () => {
+        refreshMissions();
+        if (canClaimDailyReward()) {
+          clearTimeout(rewardTimer);
+          rewardTimer = setTimeout(() => setShowDailyReward(true), 500);
+        }
+      };
+      checkNewDay();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') checkNewDay();
+      });
+      return () => {
+        subscription.remove();
+        clearTimeout(rewardTimer);
+      };
+    }, [loaded])
+  );
 
   // Auto-redirect to tutorial on first launch
   useEffect(() => {
@@ -62,8 +109,12 @@ export default function HomeScreen() {
     }
   }, [loaded, hasCompletedTutorial]);
 
-  const handlePlayMode = (mode: GameMode) => {
+  const handlePlayMode = (mode: GameMode, resume: boolean) => {
     hapticMedium();
+    // Start before navigating so the game screen's first render already shows the new game, never
+    // the previous one (which would replay its rewards)
+    const { startNewGame, resumeGame } = useGameStore.getState();
+    if (!resume || !resumeGame(mode)) startNewGame(mode);
     if (mode === 'classic') router.push('/game');
     else if (mode === 'blitz') router.push('/blitz');
     else if (mode === 'zen') router.push('/zen');
@@ -134,7 +185,7 @@ export default function HomeScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       <ScrollView
@@ -191,15 +242,27 @@ export default function HomeScreen() {
         <Animated.View style={[styles.playButtonWrapper, { transform: [{ scale: Animated.multiply(playScaleAnim, playPressAnim) }] }]}>
           <Pressable
             style={styles.playButton}
-            onPress={() => handlePlayMode(selectedMode)}
+            onPress={() => handlePlayMode(selectedMode, resumableGame !== null)}
             onPressIn={handlePlayPressIn}
             onPressOut={handlePlayPressOut}
             accessibilityRole="button"
-            accessibilityLabel={t('a11y.playMode', { mode: t('modes.' + selectedMode) })}
+            accessibilityLabel={t(resumableGame ? 'a11y.resumeMode' : 'a11y.playMode', { mode: t('modes.' + selectedMode) })}
           >
-            <Text style={styles.playButtonText}>{t('home.play')}</Text>
-            <Text style={styles.playButtonSubtext}>{t('modes.' + selectedMode)}</Text>
+            <Text style={styles.playButtonText}>{t(resumableGame ? 'home.resume' : 'home.play')}</Text>
+            <Text style={styles.playButtonSubtext}>
+              {resumableGame ? describeSavedGame(resumableGame, t) : t('modes.' + selectedMode)}
+            </Text>
           </Pressable>
+          {resumableGame && (
+            <Pressable
+              style={styles.newGameButton}
+              onPress={() => handlePlayMode(selectedMode, false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.newGameMode', { mode: t('modes.' + selectedMode) })}
+            >
+              <Text style={styles.newGameText}>{t('home.newGame')}</Text>
+            </Pressable>
+          )}
         </Animated.View>
 
         {/* Horizontal mode selector */}
@@ -282,7 +345,15 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+// Where the saved game stands: its score, or its lines in zen and the daily challenge
+function describeSavedGame(game: SavedGame, t: TFunction) {
+  const mode = t('modes.' + game.mode);
+  if (game.mode === 'zen') return t('home.resumeLines', { mode, count: game.zenLinesCleared });
+  if (game.mode === 'daily') return t('home.resumeLines', { mode, count: game.dailyLinesCleared });
+  return t('home.resumeScore', { mode, score: game.score.toLocaleString() });
+}
+
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -305,7 +376,7 @@ const styles = StyleSheet.create({
   titleAccent: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.accent,
+    color: theme.accent,
     letterSpacing: 6,
     marginTop: -2,
     opacity: 0.8,
@@ -317,7 +388,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -343,7 +414,7 @@ const styles = StyleSheet.create({
   statStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 52, 96, 0.5)',
+    backgroundColor: withAlpha(theme.surface, 0.5),
     borderRadius: 20,
     marginHorizontal: 20,
     paddingHorizontal: 14,
@@ -359,7 +430,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -380,13 +451,13 @@ const styles = StyleSheet.create({
   },
   miniXPBar: {
     height: 4,
-    backgroundColor: COLORS.gridLine,
+    backgroundColor: theme.grid,
     borderRadius: 2,
     overflow: 'hidden',
   },
   miniXPFill: {
     height: '100%',
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 2,
   },
   statDivider: {
@@ -417,15 +488,27 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   playButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 20,
     paddingVertical: 18,
     alignItems: 'center',
-    shadowColor: COLORS.accent,
+    shadowColor: theme.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 16,
     elevation: 8,
+  },
+  newGameButton: {
+    alignSelf: 'center',
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+  },
+  newGameText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   playButtonText: {
     color: COLORS.text,
@@ -460,7 +543,7 @@ const styles = StyleSheet.create({
   modePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -495,7 +578,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    backgroundColor: 'rgba(26, 26, 46, 0.92)',
+    backgroundColor: withAlpha(theme.background, 0.92),
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
     paddingHorizontal: 16,

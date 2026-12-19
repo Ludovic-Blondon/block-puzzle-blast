@@ -97,14 +97,34 @@ export const PIECES: PieceShape[] = [
   },
 ];
 
-export function getRandomPiece(): PieceShape {
-  return PIECES[Math.floor(Math.random() * PIECES.length)];
+export function getPieceCellCount(piece: PieceShape): number {
+  return piece.shape.flat().filter(Boolean).length;
 }
 
-export function getRandomPieces(count: number): PieceShape[] {
+// How often a piece is drawn, by its number of cells: small and medium pieces often, the 5-cell lines
+// and the 3x3 square rarely. A uniform draw dealt the 3x3 square as often as the dot.
+const WEIGHT_BY_CELL_COUNT: Record<number, number> = { 1: 2, 2: 3, 3: 3, 4: 2, 5: 1, 9: 1 };
+
+export function getPieceWeight(piece: PieceShape): number {
+  return WEIGHT_BY_CELL_COUNT[getPieceCellCount(piece)] ?? 1;
+}
+
+const TOTAL_WEIGHT = PIECES.reduce((sum, piece) => sum + getPieceWeight(piece), 0);
+
+// random() returns a float in [0, 1): Math.random, or a seeded generator for the daily challenge
+export function getRandomPiece(random: () => number = Math.random): PieceShape {
+  let roll = random() * TOTAL_WEIGHT;
+  for (const piece of PIECES) {
+    roll -= getPieceWeight(piece);
+    if (roll < 0) return piece;
+  }
+  return PIECES[PIECES.length - 1];
+}
+
+export function getRandomPieces(count: number, random: () => number = Math.random): PieceShape[] {
   const pieces: PieceShape[] = [];
   for (let i = 0; i < count; i++) {
-    pieces.push(getRandomPiece());
+    pieces.push(getRandomPiece(random));
   }
   return pieces;
 }
@@ -133,13 +153,13 @@ function mulberry32(seed: number): () => number {
 }
 
 // Seeded random for daily challenges (deterministic for same seed+index)
+// Random numbers in [0, 1) that are always the same for the same seed
+export function getSeededRandom(seed: string): () => number {
+  return mulberry32(hashString(seed));
+}
+
 export function getSeededRandomPieces(seed: string, setIndex: number, count: number): PieceShape[] {
-  const random = mulberry32(hashString(`${seed}:${setIndex}`));
-  const pieces: PieceShape[] = [];
-  for (let i = 0; i < count; i++) {
-    pieces.push(PIECES[Math.floor(random() * PIECES.length)]);
-  }
-  return pieces;
+  return getRandomPieces(count, getSeededRandom(`${seed}:${setIndex}`));
 }
 
 export function getPieceWidth(piece: PieceShape): number {

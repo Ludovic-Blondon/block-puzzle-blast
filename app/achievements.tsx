@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { formatAchievementDate, getTierColor } from '../src/constants/achievements';
 
 export default function AchievementsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { achievements } = usePlayerStore();
+  const achievements = usePlayerStore((s) => s.achievements);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   // Sort: unlocked first, then by tier gold > silver > bronze
@@ -23,7 +26,7 @@ export default function AchievementsScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       <View style={styles.header}>
@@ -101,14 +104,14 @@ export default function AchievementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, marginBottom: 16,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.surface,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
@@ -116,18 +119,18 @@ const styles = StyleSheet.create({
   counter: { color: COLORS.accentGold, fontSize: 16, fontWeight: '800' },
   progressContainer: { paddingHorizontal: 16, marginBottom: 24 },
   progressBar: {
-    height: 6, backgroundColor: COLORS.gridLine, borderRadius: 3, overflow: 'hidden',
+    height: 6, backgroundColor: theme.grid, borderRadius: 3, overflow: 'hidden',
   },
   progressFill: { height: '100%', backgroundColor: COLORS.accentGold, borderRadius: 3 },
   scrollView: { flex: 1 },
   content: { padding: 16, gap: 12 },
   achievementCard: {
-    backgroundColor: COLORS.surface, borderRadius: 14, padding: 16,
+    backgroundColor: theme.surface, borderRadius: 14, padding: 16,
     flexDirection: 'row', alignItems: 'center', opacity: 0.5,
   },
   unlockedCard: { opacity: 1, borderWidth: 1 },
   iconContainer: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.backgroundLight,
+    width: 44, height: 44, borderRadius: 22, backgroundColor: theme.backgroundLight,
     alignItems: 'center', justifyContent: 'center', marginRight: 12,
   },
   icon: { fontSize: 24 },
