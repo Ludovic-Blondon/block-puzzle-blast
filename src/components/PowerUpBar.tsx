@@ -87,12 +87,14 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
+    // Always there, so that selecting a power-up does not resize the bar (and the grid with it)
+    borderWidth: 2,
+    borderColor: 'transparent',
     minWidth: 70,
     position: 'relative',
   },
   activeButton: {
     backgroundColor: theme.accent,
-    borderWidth: 2,
     borderColor: COLORS.accentGold,
   },
   disabledButton: {
@@ -101,7 +103,6 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
   axisButton: {
     minWidth: 0,
     paddingHorizontal: 10,
-    borderWidth: 2,
     borderColor: COLORS.accentGold,
   },
   icon: {
