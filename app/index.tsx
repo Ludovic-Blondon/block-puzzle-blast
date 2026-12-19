@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
 import { useGameStore } from '../src/store/gameStore';
@@ -13,6 +14,8 @@ import { MODE_CONFIGS, GameMode, getLevelForXP, PRIVACY_POLICY_URL } from '../sr
 import DailyReward from '../src/components/DailyReward';
 import MissionPanel from '../src/components/MissionPanel';
 import { hapticMedium } from '../src/utils/haptics';
+import { getTodayKey } from '../src/utils/date';
+import { SavedGame } from '../src/store/savedGames';
 
 const MODES: GameMode[] = ['classic', 'blitz', 'zen', 'daily'];
 
@@ -48,6 +51,12 @@ export default function HomeScreen() {
   );
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode>('classic');
+
+  // An unfinished game of the selected mode (the app was closed, or zen was left) can be resumed.
+  // Yesterday's daily challenge cannot: the app may stay open past midnight.
+  const savedGame = useGameStore((s) => s.savedGames[selectedMode]);
+  const resumableGame =
+    savedGame && (selectedMode !== 'daily' || savedGame.dailySeed === getTodayKey()) ? savedGame : null;
 
   const headerAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
@@ -100,11 +109,12 @@ export default function HomeScreen() {
     }
   }, [loaded, hasCompletedTutorial]);
 
-  const handlePlayMode = (mode: GameMode) => {
+  const handlePlayMode = (mode: GameMode, resume: boolean) => {
     hapticMedium();
     // Start before navigating so the game screen's first render already shows the new game, never
     // the previous one (which would replay its rewards)
-    useGameStore.getState().startNewGame(mode);
+    const { startNewGame, resumeGame } = useGameStore.getState();
+    if (!resume || !resumeGame(mode)) startNewGame(mode);
     if (mode === 'classic') router.push('/game');
     else if (mode === 'blitz') router.push('/blitz');
     else if (mode === 'zen') router.push('/zen');
@@ -232,15 +242,27 @@ export default function HomeScreen() {
         <Animated.View style={[styles.playButtonWrapper, { transform: [{ scale: Animated.multiply(playScaleAnim, playPressAnim) }] }]}>
           <Pressable
             style={styles.playButton}
-            onPress={() => handlePlayMode(selectedMode)}
+            onPress={() => handlePlayMode(selectedMode, resumableGame !== null)}
             onPressIn={handlePlayPressIn}
             onPressOut={handlePlayPressOut}
             accessibilityRole="button"
-            accessibilityLabel={t('a11y.playMode', { mode: t('modes.' + selectedMode) })}
+            accessibilityLabel={t(resumableGame ? 'a11y.resumeMode' : 'a11y.playMode', { mode: t('modes.' + selectedMode) })}
           >
-            <Text style={styles.playButtonText}>{t('home.play')}</Text>
-            <Text style={styles.playButtonSubtext}>{t('modes.' + selectedMode)}</Text>
+            <Text style={styles.playButtonText}>{t(resumableGame ? 'home.resume' : 'home.play')}</Text>
+            <Text style={styles.playButtonSubtext}>
+              {resumableGame ? describeSavedGame(resumableGame, t) : t('modes.' + selectedMode)}
+            </Text>
           </Pressable>
+          {resumableGame && (
+            <Pressable
+              style={styles.newGameButton}
+              onPress={() => handlePlayMode(selectedMode, false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.newGameMode', { mode: t('modes.' + selectedMode) })}
+            >
+              <Text style={styles.newGameText}>{t('home.newGame')}</Text>
+            </Pressable>
+          )}
         </Animated.View>
 
         {/* Horizontal mode selector */}
@@ -321,6 +343,14 @@ export default function HomeScreen() {
       <DailyReward visible={showDailyReward} onClaim={handleClaimDailyReward} />
     </LinearGradient>
   );
+}
+
+// Where the saved game stands: its score, or its lines in zen and the daily challenge
+function describeSavedGame(game: SavedGame, t: TFunction) {
+  const mode = t('modes.' + game.mode);
+  if (game.mode === 'zen') return t('home.resumeLines', { mode, count: game.zenLinesCleared });
+  if (game.mode === 'daily') return t('home.resumeLines', { mode, count: game.dailyLinesCleared });
+  return t('home.resumeScore', { mode, score: game.score.toLocaleString() });
 }
 
 const createStyles = (theme: ThemeColors) => StyleSheet.create({
@@ -467,6 +497,18 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 16,
     elevation: 8,
+  },
+  newGameButton: {
+    alignSelf: 'center',
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+  },
+  newGameText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   playButtonText: {
     color: COLORS.text,

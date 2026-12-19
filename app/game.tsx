@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,9 +44,12 @@ export default function GameScreen() {
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [levelUpLevel, setLevelUpLevel] = useState(1);
 
-  // A game starts at level 1: any other level is a level up
+  // A level above the one shown is a level up. A resumed game opens at its level: no banner for it.
+  const shownLevel = useRef(level);
   useEffect(() => {
-    if (level > 1) {
+    const isLevelUp = level > shownLevel.current;
+    shownLevel.current = level;
+    if (isLevelUp) {
       setLevelUpLevel(level);
       setShowLevelUp(true);
       soundManager.play('levelUp');

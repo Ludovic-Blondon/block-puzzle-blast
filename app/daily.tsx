@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -41,8 +41,11 @@ export default function DailyScreen() {
   const lastDailyChallengeReward = usePlayerStore((s) => s.lastDailyChallengeReward);
 
   // The objective and its reward are recorded by the game store
+  // Only when the objective is reached in front of the player, not when a completed run is resumed
+  const wasCompleted = useRef(dailyCompleted);
   useEffect(() => {
-    if (dailyCompleted) soundManager.play('achievement');
+    if (dailyCompleted && !wasCompleted.current) soundManager.play('achievement');
+    wasCompleted.current = dailyCompleted;
   }, [dailyCompleted]);
 
   const success = dailyLinesCleared >= dailyObjective;

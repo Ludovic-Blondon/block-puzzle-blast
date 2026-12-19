@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { GameMode } from '../constants/config';
 import { useGameStore } from '../store/gameStore';
@@ -11,9 +12,10 @@ interface GameSessionOptions {
   silent?: boolean;
 }
 
-// What every game screen does around its board: start the game when the screen is opened another
-// way than from the home screen, give feedback on moves, run the blitz clock and confirm leaving.
-// Rewards and stats are recorded by the game store, never here.
+// What every game screen does around its board: start (or resume) the game when the screen is opened
+// another way than from the home screen, give feedback on moves, run the blitz clock, pause it when
+// the app goes to the background, and confirm leaving. Rewards and stats are recorded by the game
+// store, never here.
 export function useGameSession(mode: GameMode, { silent = false }: GameSessionOptions = {}) {
   const { movesPlayed, lastClearResult, isGameOver, timerRunning } = useGameStore(
     useShallow((s) => ({
@@ -27,12 +29,15 @@ export function useGameSession(mode: GameMode, { silent = false }: GameSessionOp
   // The home screen starts the game before navigating, so the first render already shows a fresh
   // game and no effect sees the previous one
   useEffect(() => {
-    const { mode: currentMode, startNewGame } = useGameStore.getState();
-    if (currentMode !== mode) startNewGame(mode);
+    const { mode: currentMode, startNewGame, resumeGame } = useGameStore.getState();
+    if (currentMode !== mode && !resumeGame(mode)) startNewGame(mode);
   }, [mode]);
 
+  // A resumed game opens with moves already played: only new ones make a sound
+  const soundedMoves = useRef(movesPlayed);
   useEffect(() => {
-    if (movesPlayed > 0 && !silent) soundManager.play('place');
+    if (movesPlayed > soundedMoves.current && !silent) soundManager.play('place');
+    soundedMoves.current = movesPlayed;
   }, [movesPlayed]);
 
   useEffect(() => {
@@ -48,6 +53,15 @@ export function useGameSession(mode: GameMode, { silent = false }: GameSessionOp
     hapticHeavy();
     if (!silent) soundManager.play('gameOver');
   }, [isGameOver]);
+
+  // The blitz clock stops when the player leaves the app (a call, the home screen, the notification
+  // center), and waits for them on the pause screen
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') useGameStore.getState().pauseGame();
+    });
+    return () => subscription.remove();
+  }, []);
 
   // Blitz clock: only blitz runs a timer
   useEffect(() => {

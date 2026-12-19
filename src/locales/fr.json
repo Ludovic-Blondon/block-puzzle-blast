@@ -9,7 +9,12 @@
     "shop": "BOUTIQUE",
     "achievements": "SUCCÈS",
     "scores": "SCORES",
-    "privacyPolicy": "Politique de confidentialité"
+    "privacyPolicy": "Politique de confidentialité",
+    "resume": "REPRENDRE",
+    "newGame": "Nouvelle partie",
+    "resumeScore": "{{mode}} · {{score}} points",
+    "resumeLines_one": "{{mode}} · {{count}} ligne",
+    "resumeLines_other": "{{mode}} · {{count}} lignes"
   },
   "game": {
     "level": "Nv.{{level}}",
@@ -18,7 +23,10 @@
   },
   "blitz": {
     "title": "BLITZ",
-    "mode": "Blitz"
+    "mode": "Blitz",
+    "pause": "Mettre en pause",
+    "paused": "PAUSE",
+    "resume": "REPRENDRE"
   },
   "zen": {
     "title": "ZEN",
@@ -314,6 +322,8 @@
     "cellEmpty": "vide",
     "cellFilled": "occupée",
     "placeHint": "Pose la pièce sélectionnée, centrée sur cette case",
-    "pieceDoesNotFit": "La pièce ne rentre pas ici"
+    "pieceDoesNotFit": "La pièce ne rentre pas ici",
+    "resumeMode": "Reprendre la partie en mode {{mode}}",
+    "newGameMode": "Nouvelle partie en mode {{mode}}"
   }
 }
