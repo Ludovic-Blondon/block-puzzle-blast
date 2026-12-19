@@ -50,7 +50,7 @@ export default function DailyScreen() {
   return (
     <LinearGradient
       colors={[theme.background, theme.backgroundLight, theme.background]}
-      style={[styles.container, { paddingTop: insets.top }]}
+      style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
     >
       <View style={styles.topBar}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('game.close')}>
