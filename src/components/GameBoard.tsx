@@ -1,0 +1,178 @@
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
+import { useGameStore } from '../store/gameStore';
+import { usePlayerStore } from '../store/playerStore';
+import { GRID_SIZE, CELL_GAP, PowerUpType } from '../constants/config';
+import { usePieceDrag } from '../hooks/usePieceDrag';
+import { usePowerUpAnimation } from '../hooks/usePowerUpAnimation';
+import Grid from './Grid';
+import BlockTray from './BlockTray';
+import PowerUpBar from './PowerUpBar';
+import ComboPopup from './ComboPopup';
+import ScreenShake from './effects/ScreenShake';
+import ScoreFlyUp from './effects/ScoreFlyUp';
+import BombExplosion from './effects/BombExplosion';
+import LineSweep from './effects/LineSweep';
+
+interface GameBoardProps {
+  // Classic and blitz: power-ups, with their bar between the grid and the tray, and the effects of a
+  // scored game (points flying up, combo popup, shake)
+  withPowerUps?: boolean;
+}
+
+// The grid and the piece tray, played by drag and drop: shared by every game screen
+export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
+  const { width: screenWidth } = useWindowDimensions();
+  const gridSize = screenWidth - 32;
+  const cellSize = (gridSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE;
+
+  const {
+    grid, currentPieces, lastClearResult, lastScoreResult, clearId, streak, isStuck,
+    endGame, applyBombToGrid, applyClearLineToGrid, rotatePieceInTray,
+  } = useGameStore(
+    useShallow((s) => ({
+      grid: s.grid,
+      currentPieces: s.currentPieces,
+      lastClearResult: s.lastClearResult,
+      lastScoreResult: s.lastScoreResult,
+      clearId: s.clearId,
+      streak: s.streak,
+      isStuck: s.isStuck,
+      endGame: s.endGame,
+      applyBombToGrid: s.applyBombToGrid,
+      applyClearLineToGrid: s.applyClearLineToGrid,
+      rotatePieceInTray: s.rotatePieceInTray,
+    }))
+  );
+  const { powerUps, consumePowerUp } = usePlayerStore(
+    useShallow((s) => ({ powerUps: s.powerUps, consumePowerUp: s.consumePowerUp }))
+  );
+
+  const { gridViewRef, onGridLayout, ghostCells, ghostValid, onDragMove, onDragEnd, onDragCancel } =
+    usePieceDrag();
+
+  const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
+  const [shakeTrigger, setShakeTrigger] = useState(0);
+  const [scoreFlyTrigger, setScoreFlyTrigger] = useState(0);
+  const [lastPoints, setLastPoints] = useState(0);
+
+  const {
+    animating,
+    bombAnimTrigger, bombAnimData, onBombComplete,
+    lineAnimTrigger, lineAnimData, onLineComplete,
+    rotateAnimTrigger, rotateAnimData, onRotateMidpoint, onRotateComplete,
+    handleGridCellPress, handlePieceTap,
+  } = usePowerUpAnimation({
+    grid,
+    activePowerUp,
+    setActivePowerUp,
+    consumePowerUp,
+    applyBombToGrid,
+    applyClearLineToGrid,
+    rotatePieceInTray,
+    setShakeTrigger,
+  });
+
+  useEffect(() => {
+    if (lastScoreResult && lastScoreResult.points > 0) {
+      setLastPoints(lastScoreResult.points);
+      setScoreFlyTrigger((n) => n + 1);
+    }
+  }, [lastScoreResult]);
+
+  useEffect(() => {
+    if (lastClearResult && lastClearResult.linesCleared >= 2) setShakeTrigger((n) => n + 1);
+  }, [lastClearResult]);
+
+  // No piece fits: end the game unless a power-up can still get the player out of it
+  const powerUpsLeft = powerUps.bomb + powerUps.clearLine + powerUps.rotate;
+  useEffect(() => {
+    if (withPowerUps && isStuck && !animating && powerUpsLeft === 0) endGame();
+  }, [withPowerUps, isStuck, animating, powerUpsLeft]);
+
+  const handlePowerUpSelect = (type: PowerUpType) => {
+    setActivePowerUp(activePowerUp === type ? null : type);
+  };
+
+  const gridView = (
+    <Grid
+      ref={gridViewRef}
+      grid={grid}
+      ghostCells={ghostCells}
+      ghostValid={ghostValid}
+      clearedCells={lastClearResult?.clearedCells}
+      clearId={clearId}
+      onLayout={onGridLayout}
+      gridSize={gridSize}
+      onCellPress={
+        withPowerUps && !animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine')
+          ? handleGridCellPress
+          : undefined
+      }
+    />
+  );
+
+  return (
+    <>
+      {withPowerUps ? (
+        <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
+          <View style={styles.gridWrapper}>
+            {gridView}
+
+            {/* Power-up animations */}
+            {bombAnimData && (
+              <BombExplosion
+                cells={bombAnimData.cells}
+                centerRow={bombAnimData.centerRow}
+                centerCol={bombAnimData.centerCol}
+                cellSize={cellSize}
+                trigger={bombAnimTrigger}
+                onComplete={onBombComplete}
+              />
+            )}
+            {lineAnimData && (
+              <LineSweep
+                row={lineAnimData.row}
+                cellSize={cellSize}
+                gridWidth={gridSize}
+                trigger={lineAnimTrigger}
+                onComplete={onLineComplete}
+              />
+            )}
+
+            <ScoreFlyUp points={lastPoints} trigger={scoreFlyTrigger} />
+            {lastClearResult && lastClearResult.linesCleared >= 2 && (
+              <ComboPopup linesCleared={lastClearResult.linesCleared} streak={streak} />
+            )}
+          </View>
+        </ScreenShake>
+      ) : (
+        <View style={styles.gridWrapper}>{gridView}</View>
+      )}
+
+      {withPowerUps && (
+        <PowerUpBar powerUps={powerUps} activePowerUp={activePowerUp} onSelect={handlePowerUpSelect} />
+      )}
+
+      <BlockTray
+        pieces={currentPieces}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
+        onPieceTap={withPowerUps && !animating && activePowerUp === 'rotate' ? handlePieceTap : undefined}
+        rotateAnimTrigger={rotateAnimTrigger}
+        rotateAnimPieceIndex={rotateAnimData?.pieceIndex ?? -1}
+        onRotateMidpoint={onRotateMidpoint}
+        onRotateComplete={onRotateComplete}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  gridWrapper: {
+    position: 'relative',
+    alignItems: 'center',
+  },
+});

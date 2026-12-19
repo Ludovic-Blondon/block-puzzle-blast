@@ -2,12 +2,11 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
 import { COLORS } from '../utils/colors';
 import { BLITZ_DURATION } from '../constants/config';
+import { useGameStore } from '../store/gameStore';
 
-interface BlitzTimerProps {
-  timeRemaining: number;
-}
-
-export default function BlitzTimer({ timeRemaining }: BlitzTimerProps) {
+// Reads the time itself: it changes every second, and only the timer needs to re-render for it
+export default function BlitzTimer() {
+  const timeRemaining = useGameStore((s) => s.timeRemaining);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const isUrgent = timeRemaining <= 10;
   // Combo time bonuses can push the time past the starting duration: the bar stays full
