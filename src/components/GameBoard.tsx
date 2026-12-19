@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions, LayoutChangeEvent } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, LayoutChangeEvent, AccessibilityInfo } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/gameStore';
 import { usePlayerStore } from '../store/playerStore';
@@ -22,8 +23,10 @@ interface GameBoardProps {
   withPowerUps?: boolean;
 }
 
-// The grid and the piece tray, played by drag and drop: shared by every game screen
+// The grid and the piece tray, shared by every game screen. Pieces are dragged onto the grid, or
+// tapped then placed by tapping a cell: one-handed play, and the only way with a screen reader.
 export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
+  const { t } = useTranslation();
   // The grid takes the screen width, unless the screen is too short for it, the power-up bar and the
   // tray (blitz on an iPhone SE): its area then shrinks, and the grid fits the height it is left
   const { width: screenWidth } = useWindowDimensions();
@@ -55,8 +58,12 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
     useShallow((s) => ({ powerUps: s.powerUps, consumePowerUp: s.consumePowerUp }))
   );
 
-  const { gridViewRef, onGridLayout, ghostCells, ghostValid, onDragMove, onDragEnd, onDragCancel } =
+  const { gridViewRef, onGridLayout, ghostCells, ghostValid, onDragMove, onDragEnd, onDragCancel, placeOnCell } =
     usePieceDrag();
+
+  // Tray piece tapped, to place on the next tapped cell
+  const [selectedPiece, setSelectedPiece] = useState<number | null>(null);
+  const hasSelectedPiece = selectedPiece !== null && currentPieces[selectedPiece] != null;
 
   const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
   const [clearLineAxis, setClearLineAxis] = useState<LineAxis>('row');
@@ -100,8 +107,27 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
   }, [withPowerUps, isStuck, animating, powerUpsLeft]);
 
   const handlePowerUpSelect = (type: PowerUpType) => {
+    setSelectedPiece(null);
     setActivePowerUp(activePowerUp === type ? null : type);
   };
+
+  const handleTrayTap = (pieceIndex: number) => {
+    if (withPowerUps && activePowerUp === 'rotate') {
+      if (!animating) handlePieceTap(pieceIndex);
+      return;
+    }
+    setActivePowerUp(null);
+    setSelectedPiece(selectedPiece === pieceIndex ? null : pieceIndex);
+  };
+
+  const handlePlaceOnCell = (row: number, col: number) => {
+    if (selectedPiece === null) return;
+    if (placeOnCell(selectedPiece, row, col)) setSelectedPiece(null);
+    else AccessibilityInfo.announceForAccessibility(t('a11y.pieceDoesNotFit'));
+  };
+
+  const isPowerUpTarget = withPowerUps && !animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine');
+  const onCellPress = isPowerUpTarget ? handleGridCellPress : hasSelectedPiece ? handlePlaceOnCell : undefined;
 
   const gridView = (
     <Grid
@@ -113,11 +139,8 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
       clearId={clearId}
       onLayout={onGridLayout}
       gridSize={gridSize}
-      onCellPress={
-        withPowerUps && !animating && (activePowerUp === 'bomb' || activePowerUp === 'clearLine')
-          ? handleGridCellPress
-          : undefined
-      }
+      onCellPress={onCellPress}
+      cellPressHint={isPowerUpTarget ? undefined : t('a11y.placeHint')}
     />
   );
 
@@ -177,10 +200,12 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
 
       <BlockTray
         pieces={currentPieces}
+        onDragStart={() => setSelectedPiece(null)}
         onDragMove={onDragMove}
         onDragEnd={onDragEnd}
         onDragCancel={onDragCancel}
-        onPieceTap={withPowerUps && !animating && activePowerUp === 'rotate' ? handlePieceTap : undefined}
+        onPieceTap={handleTrayTap}
+        selectedPieceIndex={hasSelectedPiece ? selectedPiece : null}
         rotateAnimTrigger={rotateAnimTrigger}
         rotateAnimPieceIndex={rotateAnimData?.pieceIndex ?? -1}
         onRotateMidpoint={onRotateMidpoint}

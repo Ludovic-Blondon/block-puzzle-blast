@@ -25,6 +25,14 @@ interface Ghost {
 
 const NO_GHOST: Ghost = { cells: [], valid: false };
 
+// Top-left cell of the piece when it is centered on the given cell
+function centerPieceOn(piece: PieceShape, cell: GridCell): GridCell {
+  return {
+    row: cell.row - Math.floor(getPieceHeight(piece) / 2),
+    col: cell.col - Math.floor(getPieceWidth(piece) / 2),
+  };
+}
+
 // Top-left cell of the piece when the finger is at (x, y) in the window, the piece being centered
 // on the cell under the finger. Null outside the grid.
 function getPieceOrigin(rect: GridRect | null, piece: PieceShape, x: number, y: number): GridCell | null {
@@ -33,10 +41,7 @@ function getPieceOrigin(rect: GridRect | null, piece: PieceShape, x: number, y: 
   const col = Math.floor((x - rect.x - CELL_GAP) / (cellSize + CELL_GAP));
   const row = Math.floor((y - rect.y - CELL_GAP) / (cellSize + CELL_GAP));
   if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return null;
-  return {
-    row: row - Math.floor(getPieceHeight(piece) / 2),
-    col: col - Math.floor(getPieceWidth(piece) / 2),
-  };
+  return centerPieceOn(piece, { row, col });
 }
 
 function getPieceCells(piece: PieceShape, origin: GridCell): GridCell[] {
@@ -50,7 +55,8 @@ function getPieceCells(piece: PieceShape, origin: GridCell): GridCell[] {
 }
 
 // Drag and drop of tray pieces onto the grid: the ghost preview while dragging, the placement on
-// release. The callbacks read the game store when called, so they never change.
+// release. Also places a piece on a tapped cell, the alternative to dragging. The callbacks read the
+// game store when called, so they never change.
 export function usePieceDrag() {
   const gridViewRef = useRef<HostInstance>(null);
   const gridRect = useRef<GridRect | null>(null);
@@ -102,6 +108,17 @@ export function usePieceDrag() {
     [clearGhost]
   );
 
+  // Places the piece centered on the cell, as if it were dropped there. False when it does not fit.
+  const placeOnCell = useCallback((pieceIndex: number, row: number, col: number) => {
+    const { currentPieces, tryPlacePiece } = useGameStore.getState();
+    const gamePiece = currentPieces[pieceIndex];
+    if (!gamePiece) return false;
+    const origin = centerPieceOn(gamePiece.piece, { row, col });
+    const placed = tryPlacePiece(pieceIndex, origin.row, origin.col);
+    if (!placed) hapticError();
+    return placed;
+  }, []);
+
   return {
     gridViewRef,
     onGridLayout,
@@ -110,5 +127,6 @@ export function usePieceDrag() {
     onDragMove,
     onDragEnd,
     onDragCancel: clearGhost,
+    placeOnCell,
   };
 }

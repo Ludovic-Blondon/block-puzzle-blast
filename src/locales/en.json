@@ -77,7 +77,7 @@
     "step1Title": "Welcome!",
     "step1Desc": "Block Puzzle Blast is a fun puzzle game.\nDrag and drop pieces to fill the grid!",
     "step2Title": "Place Pieces",
-    "step2Desc": "Drag pieces from the tray at the bottom\nand drop them on the grid.",
+    "step2Desc": "Drag pieces from the tray at the bottom\nand drop them on the grid.\nYou can also tap a piece, then a cell.",
     "step3Title": "Clear Lines",
     "step3Desc": "Complete a full row or column to clear it.\nCleared lines earn you points and coins!",
     "step4Title": "Combos & Streaks",
@@ -306,6 +306,14 @@
     "claimDailyReward": "Claim the daily reward of {{coins}} coins",
     "playAgain": "Play again",
     "shareScore": "Share score",
-    "clearLineAxis": "Clear: {{axis}}. Tap to switch"
+    "clearLineAxis": "Clear: {{axis}}. Tap to switch",
+    "piece_one": "Piece of {{count}} cell, {{width}} by {{height}}",
+    "piece_other": "Piece of {{count}} cells, {{width}} by {{height}}",
+    "pieceHint": "Tap to select it, then tap a grid cell to place it",
+    "cell": "Row {{row}}, column {{col}}, {{state}}",
+    "cellEmpty": "empty",
+    "cellFilled": "filled",
+    "placeHint": "Places the selected piece, centered on this cell",
+    "pieceDoesNotFit": "The piece does not fit here"
   }
 }
