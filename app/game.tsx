@@ -57,7 +57,7 @@ export default function GameScreen() {
   return (
     <LinearGradient
       colors={[theme.background, theme.backgroundLight, theme.background]}
-      style={[styles.container, { paddingTop: insets.top }]}
+      style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
     >
       {/* Level up banner */}
       <LevelUpBanner

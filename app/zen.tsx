@@ -19,7 +19,7 @@ export default function ZenScreen() {
   return (
     <LinearGradient
       colors={['#1a2e2e', '#162e3e', '#1a2e2e']}
-      style={[styles.container, { paddingTop: insets.top }]}
+      style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
     >
       <View style={styles.topBar}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('game.close')}>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, LayoutChangeEvent } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/gameStore';
 import { usePlayerStore } from '../store/playerStore';
@@ -24,8 +24,13 @@ interface GameBoardProps {
 
 // The grid and the piece tray, played by drag and drop: shared by every game screen
 export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
+  // The grid takes the screen width, unless the screen is too short for it, the power-up bar and the
+  // tray (blitz on an iPhone SE): its area then shrinks, and the grid fits the height it is left
   const { width: screenWidth } = useWindowDimensions();
-  const gridSize = screenWidth - 32;
+  const maxGridSize = screenWidth - 32;
+  const [gridAreaHeight, setGridAreaHeight] = useState(maxGridSize);
+  const gridSize = Math.floor(Math.min(maxGridSize, gridAreaHeight));
+  const onGridAreaLayout = (event: LayoutChangeEvent) => setGridAreaHeight(event.nativeEvent.layout.height);
   const cellSize = (gridSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE;
 
   const {
@@ -116,44 +121,49 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
     />
   );
 
+  // The effects are drawn over the grid: their wrapper has exactly the grid's size
+  const gridWrapperStyle = [styles.gridWrapper, { width: gridSize, height: gridSize }];
+
   return (
     <>
-      {withPowerUps ? (
-        <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
-          <View style={styles.gridWrapper}>
-            {gridView}
+      <View style={[styles.gridArea, { height: maxGridSize }]} onLayout={onGridAreaLayout}>
+        {withPowerUps ? (
+          <ScreenShake trigger={shakeTrigger} intensity={lastClearResult && lastClearResult.linesCleared >= 3 ? 8 : 4}>
+            <View style={gridWrapperStyle}>
+              {gridView}
 
-            {/* Power-up animations */}
-            {bombAnimData && (
-              <BombExplosion
-                cells={bombAnimData.cells}
-                centerRow={bombAnimData.centerRow}
-                centerCol={bombAnimData.centerCol}
-                cellSize={cellSize}
-                trigger={bombAnimTrigger}
-                onComplete={onBombComplete}
-              />
-            )}
-            {lineAnimData && (
-              <LineSweep
-                axis={lineAnimData.axis}
-                index={lineAnimData.index}
-                cellSize={cellSize}
-                gridWidth={gridSize}
-                trigger={lineAnimTrigger}
-                onComplete={onLineComplete}
-              />
-            )}
+              {/* Power-up animations */}
+              {bombAnimData && (
+                <BombExplosion
+                  cells={bombAnimData.cells}
+                  centerRow={bombAnimData.centerRow}
+                  centerCol={bombAnimData.centerCol}
+                  cellSize={cellSize}
+                  trigger={bombAnimTrigger}
+                  onComplete={onBombComplete}
+                />
+              )}
+              {lineAnimData && (
+                <LineSweep
+                  axis={lineAnimData.axis}
+                  index={lineAnimData.index}
+                  cellSize={cellSize}
+                  gridWidth={gridSize}
+                  trigger={lineAnimTrigger}
+                  onComplete={onLineComplete}
+                />
+              )}
 
-            <ScoreFlyUp points={lastPoints} trigger={scoreFlyTrigger} />
-            {lastClearResult && lastClearResult.linesCleared >= 2 && (
-              <ComboPopup linesCleared={lastClearResult.linesCleared} streak={streak} />
-            )}
-          </View>
-        </ScreenShake>
-      ) : (
-        <View style={styles.gridWrapper}>{gridView}</View>
-      )}
+              <ScoreFlyUp points={lastPoints} trigger={scoreFlyTrigger} />
+              {lastClearResult && lastClearResult.linesCleared >= 2 && (
+                <ComboPopup linesCleared={lastClearResult.linesCleared} streak={streak} />
+              )}
+            </View>
+          </ScreenShake>
+        ) : (
+          <View style={gridWrapperStyle}>{gridView}</View>
+        )}
+      </View>
 
       {withPowerUps && (
         <PowerUpBar
@@ -181,8 +191,12 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
 }
 
 const styles = StyleSheet.create({
+  gridArea: {
+    flexShrink: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gridWrapper: {
     position: 'relative',
-    alignItems: 'center',
   },
 });
