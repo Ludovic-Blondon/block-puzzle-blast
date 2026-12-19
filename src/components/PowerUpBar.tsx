@@ -3,11 +3,15 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
 import { PowerUpType } from '../constants/config';
+import { LineAxis } from '../game/powerups';
 
 interface PowerUpBarProps {
   powerUps: Record<PowerUpType, number>;
   activePowerUp: PowerUpType | null;
   onSelect: (type: PowerUpType) => void;
+  // Shown next to the Clear power-up while it is active, to switch between row and column
+  clearLineAxis: LineAxis;
+  onToggleClearLineAxis: () => void;
 }
 
 const POWERUP_INFO: Record<PowerUpType, { icon: string; labelKey: string }> = {
@@ -16,7 +20,7 @@ const POWERUP_INFO: Record<PowerUpType, { icon: string; labelKey: string }> = {
   rotate: { icon: '🔄', labelKey: 'powerUps.rotate' },
 };
 
-function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
+function PowerUpBar({ powerUps, activePowerUp, onSelect, clearLineAxis, onToggleClearLineAxis }: PowerUpBarProps) {
   const { t } = useTranslation();
   return (
     <View style={styles.container}>
@@ -25,7 +29,7 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
         const count = powerUps[type];
         const isActive = activePowerUp === type;
 
-        return (
+        const button = (
           <Pressable
             key={type}
             style={[styles.button, isActive && styles.activeButton, count === 0 && styles.disabledButton]}
@@ -43,6 +47,23 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect }: PowerUpBarProps) {
               <Text style={styles.badgeText}>{count}</Text>
             </View>
           </Pressable>
+        );
+        if (type !== 'clearLine' || !isActive) return button;
+
+        const axisName = t(clearLineAxis === 'row' ? 'powerUps.row' : 'powerUps.column');
+        return (
+          <React.Fragment key={type}>
+            {button}
+            <Pressable
+              style={[styles.button, styles.axisButton]}
+              onPress={onToggleClearLineAxis}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.clearLineAxis', { axis: axisName })}
+            >
+              <Text style={styles.icon}>{clearLineAxis === 'row' ? '↔️' : '↕️'}</Text>
+              <Text style={styles.label}>{axisName}</Text>
+            </Pressable>
+          </React.Fragment>
         );
       })}
     </View>
@@ -74,6 +95,12 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.4,
+  },
+  axisButton: {
+    minWidth: 0,
+    paddingHorizontal: 10,
+    borderWidth: 2,
+    borderColor: COLORS.accentGold,
   },
   icon: {
     fontSize: 24,

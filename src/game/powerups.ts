@@ -14,6 +14,9 @@ export function applyBomb(grid: Grid, centerRow: number, centerCol: number): Gri
   return newGrid;
 }
 
+// The Clear power-up empties a whole row or a whole column, the player's choice
+export type LineAxis = 'row' | 'col';
+
 export function applyClearRow(grid: Grid, row: number): Grid {
   if (row < 0 || row >= GRID_SIZE) return grid;
   const newGrid = grid.map((r) => [...r]);
@@ -21,6 +24,19 @@ export function applyClearRow(grid: Grid, row: number): Grid {
     newGrid[row][c] = 0;
   }
   return newGrid;
+}
+
+export function applyClearColumn(grid: Grid, col: number): Grid {
+  if (col < 0 || col >= GRID_SIZE) return grid;
+  const newGrid = grid.map((r) => [...r]);
+  for (let r = 0; r < GRID_SIZE; r++) {
+    newGrid[r][col] = 0;
+  }
+  return newGrid;
+}
+
+export function applyClearLine(grid: Grid, axis: LineAxis, index: number): Grid {
+  return axis === 'row' ? applyClearRow(grid, index) : applyClearColumn(grid, index);
 }
 
 export function rotatePiece(piece: PieceShape): PieceShape {

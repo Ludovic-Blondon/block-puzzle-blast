@@ -54,7 +54,7 @@
     "use": "USE",
     "free": "FREE",
     "bombDesc": "Clears a 3x3 area on the grid",
-    "clearLineDesc": "Clears an entire row",
+    "clearLineDesc": "Clears an entire row or column",
     "rotateDesc": "Rotate a piece 90 degrees"
   },
   "achievements": {
@@ -117,7 +117,9 @@
   "powerUps": {
     "bomb": "Bomb",
     "clearLine": "Clear",
-    "rotate": "Rotate"
+    "rotate": "Rotate",
+    "row": "Row",
+    "column": "Column"
   },
   "score": {
     "best": "BEST",
@@ -303,6 +305,7 @@
     "claimMission": "Claim mission reward",
     "claimDailyReward": "Claim the daily reward of {{coins}} coins",
     "playAgain": "Play again",
-    "shareScore": "Share score"
+    "shareScore": "Share score",
+    "clearLineAxis": "Clear: {{axis}}. Tap to switch"
   }
 }

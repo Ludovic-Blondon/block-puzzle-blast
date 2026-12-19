@@ -54,7 +54,7 @@
     "use": "UTILISER",
     "free": "GRATUIT",
     "bombDesc": "Détruit une zone 3x3 sur la grille",
-    "clearLineDesc": "Efface une rangée entière",
+    "clearLineDesc": "Efface une ligne ou une colonne entière",
     "rotateDesc": "Pivote une pièce de 90 degrés"
   },
   "achievements": {
@@ -117,7 +117,9 @@
   "powerUps": {
     "bomb": "Bombe",
     "clearLine": "Effacer",
-    "rotate": "Rotation"
+    "rotate": "Rotation",
+    "row": "Ligne",
+    "column": "Colonne"
   },
   "score": {
     "best": "RECORD",
@@ -303,6 +305,7 @@
     "claimMission": "Récupérer la récompense de la mission",
     "claimDailyReward": "Récupérer la récompense du jour, {{coins}} pièces",
     "playAgain": "Rejouer",
-    "shareScore": "Partager le score"
+    "shareScore": "Partager le score",
+    "clearLineAxis": "Effacer : {{axis}}. Toucher pour changer"
   }
 }

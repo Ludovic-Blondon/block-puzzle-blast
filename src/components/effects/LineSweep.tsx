@@ -2,9 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { CELL_GAP, GRID_SIZE } from '../../constants/config';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { LineAxis } from '../../game/powerups';
 
+// A beam sweeps the cleared row from left to right, or the cleared column from top to bottom
 interface LineSweepProps {
-  row: number;
+  axis: LineAxis;
+  index: number;
   cellSize: number;
   gridWidth: number;
   trigger: number;
@@ -12,7 +15,8 @@ interface LineSweepProps {
 }
 
 export default function LineSweep({
-  row,
+  axis,
+  index,
   cellSize,
   gridWidth,
   trigger,
@@ -20,7 +24,7 @@ export default function LineSweep({
 }: LineSweepProps) {
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(false);
-  const beamX = useRef(new Animated.Value(0)).current;
+  const beamPosition = useRef(new Animated.Value(0)).current;
   const beamOpacity = useRef(new Animated.Value(0)).current;
   const cellAnims = useRef<{ scale: Animated.Value; opacity: Animated.Value }[]>([]);
 
@@ -33,23 +37,23 @@ export default function LineSweep({
       scale: new Animated.Value(1),
       opacity: new Animated.Value(1),
     }));
-    beamX.setValue(0);
+    beamPosition.setValue(0);
     beamOpacity.setValue(1);
     setActive(true);
 
     const sweepDuration = 400;
     const staggerDelay = sweepDuration / GRID_SIZE; // 40ms per cell
 
-    // Beam sweep left to right
+    // Beam sweep along the line (the grid is square: same distance either way)
     const beamAnim = Animated.sequence([
-      Animated.timing(beamX, { toValue: gridWidth, duration: sweepDuration, useNativeDriver: true }),
+      Animated.timing(beamPosition, { toValue: gridWidth, duration: sweepDuration, useNativeDriver: true }),
       Animated.timing(beamOpacity, { toValue: 0, duration: 100, useNativeDriver: true }),
     ]);
 
     // Cell animations: each cell flashes and shrinks as beam passes
-    const cellAnimations = cellAnims.current.map((anim, colIndex) =>
+    const cellAnimations = cellAnims.current.map((anim, cellIndex) =>
       Animated.sequence([
-        Animated.delay(colIndex * staggerDelay),
+        Animated.delay(cellIndex * staggerDelay),
         Animated.parallel([
           Animated.sequence([
             Animated.timing(anim.scale, { toValue: 1.2, duration: 60, useNativeDriver: true }),
@@ -75,21 +79,22 @@ export default function LineSweep({
 
   if (!active) return null;
 
-  const rowTop = CELL_GAP + row * (cellSize + CELL_GAP);
+  const lineOffset = CELL_GAP + index * (cellSize + CELL_GAP);
+  const isRow = axis === 'row';
 
   return (
     <View style={styles.container} pointerEvents="none">
       {/* Per-cell flash + shrink */}
-      {cellAnims.current.map((anim, col) => {
-        const left = CELL_GAP + col * (cellSize + CELL_GAP);
+      {cellAnims.current.map((anim, cellIndex) => {
+        const cellOffset = CELL_GAP + cellIndex * (cellSize + CELL_GAP);
         return (
           <Animated.View
-            key={`cell-${col}`}
+            key={`cell-${cellIndex}`}
             style={[
               styles.cellOverlay,
               {
-                left,
-                top: rowTop,
+                left: isRow ? cellOffset : lineOffset,
+                top: isRow ? lineOffset : cellOffset,
                 width: cellSize,
                 height: cellSize,
                 borderRadius: 3,
@@ -106,11 +111,12 @@ export default function LineSweep({
       <Animated.View
         style={[
           styles.beam,
+          isRow
+            ? { left: 0, top: lineOffset - 2, width: 4, height: cellSize + 4 }
+            : { top: 0, left: lineOffset - 2, height: 4, width: cellSize + 4 },
           {
-            top: rowTop - 2,
-            height: cellSize + 4,
             opacity: beamOpacity,
-            transform: [{ translateX: beamX }],
+            transform: [isRow ? { translateX: beamPosition } : { translateY: beamPosition }],
           },
         ]}
       />
@@ -128,8 +134,6 @@ const styles = StyleSheet.create({
   },
   beam: {
     position: 'absolute',
-    left: 0,
-    width: 4,
     backgroundColor: 'rgba(14, 165, 233, 0.8)',
     borderRadius: 2,
     shadowColor: '#0ea5e9',

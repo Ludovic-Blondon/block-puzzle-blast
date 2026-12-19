@@ -12,7 +12,7 @@ import {
 import { PieceShape, getSeededRandomPieces } from '../game/pieces';
 import { calculateScore, ScoreResult } from '../game/scoring';
 import { BLOCK_COLORS } from '../utils/colors';
-import { applyBomb, applyClearRow, rotatePiece } from '../game/powerups';
+import { applyBomb, applyClearLine, rotatePiece, LineAxis } from '../game/powerups';
 import { GameMode, GRID_SIZE, BLITZ_DURATION, BLITZ_COMBO_TIME_BONUS, LEVEL_THRESHOLD } from '../constants/config';
 import { usePlayerStore } from './playerStore';
 import { getTodayKey } from '../utils/date';
@@ -75,7 +75,7 @@ interface GameState {
   quitGame: () => void;
   setTimerPaused: (paused: boolean) => void;
   applyBombToGrid: (row: number, col: number) => void;
-  applyClearLineToGrid: (row: number) => void;
+  applyClearLineToGrid: (axis: LineAxis, index: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
   tickTimer: () => void;
   zenPartialClear: () => void;
@@ -360,9 +360,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().checkGameOver();
   },
 
-  applyClearLineToGrid: (row) => {
+  applyClearLineToGrid: (axis, index) => {
     const { grid } = get();
-    const newGrid = applyClearRow(grid, row);
+    const newGrid = applyClearLine(grid, axis, index);
     set({ grid: newGrid });
     get().checkGameOver();
   },
