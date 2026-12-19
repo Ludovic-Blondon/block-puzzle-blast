@@ -153,8 +153,13 @@ function mulberry32(seed: number): () => number {
 }
 
 // Seeded random for daily challenges (deterministic for same seed+index)
+// Random numbers in [0, 1) that are always the same for the same seed
+export function getSeededRandom(seed: string): () => number {
+  return mulberry32(hashString(seed));
+}
+
 export function getSeededRandomPieces(seed: string, setIndex: number, count: number): PieceShape[] {
-  return getRandomPieces(count, mulberry32(hashString(`${seed}:${setIndex}`)));
+  return getRandomPieces(count, getSeededRandom(`${seed}:${setIndex}`));
 }
 
 export function getPieceWidth(piece: PieceShape): number {

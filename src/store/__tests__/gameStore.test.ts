@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameStore, GamePiece } from '../gameStore';
 import { usePlayerStore } from '../playerStore';
 import { PIECES, getSeededRandomPieces } from '../../game/pieces';
+import { getDailyChallenge } from '../../game/daily';
 import { createEmptyGrid, canPlaceAnyPiece, Grid } from '../../game/engine';
 import { GRID_SIZE } from '../../constants/config';
 
@@ -31,6 +32,11 @@ describe('gameStore', () => {
   describe('daily mode', () => {
     beforeEach(() => {
       useGameStore.getState().startNewGame('daily');
+    });
+
+    it("starts with the day's objective and moves", () => {
+      const { dailySeed, dailyObjective, dailyMovesLeft } = useGameStore.getState();
+      expect({ objective: dailyObjective, moves: dailyMovesLeft }).toEqual(getDailyChallenge(dailySeed));
     });
 
     it('ends the game when no piece fits, even with moves left', () => {
