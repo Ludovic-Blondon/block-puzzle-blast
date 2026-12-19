@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Modal, Animated, Share } from 'react
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 
 interface GameOverModalProps {
   visible: boolean;
@@ -28,6 +29,7 @@ export default function GameOverModal({
   onPlayAgain,
   onGoHome,
 }: GameOverModalProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const classicName = t('game.classic');
   const mode = modeName ?? classicName;
@@ -105,7 +107,7 @@ export default function GameOverModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: COLORS.overlay,
@@ -113,13 +115,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modal: {
-    backgroundColor: COLORS.backgroundLight,
+    backgroundColor: theme.backgroundLight,
     borderRadius: 24,
     padding: 32,
     width: '85%',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.surfaceLight,
+    borderColor: theme.surfaceLight,
   },
   title: {
     fontSize: 32,
@@ -173,11 +175,11 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: COLORS.surfaceLight,
+    backgroundColor: theme.surfaceLight,
     marginVertical: 8,
   },
   playButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     paddingHorizontal: 48,
     paddingVertical: 16,
     borderRadius: 16,

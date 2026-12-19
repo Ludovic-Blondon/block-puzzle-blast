@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { PowerUpType, POWERUP_COSTS, getLevelForXP } from '../src/constants/config';
 import { THEMES } from '../src/constants/themes';
 import { hapticMedium, hapticSuccess, hapticError } from '../src/utils/haptics';
@@ -21,6 +22,8 @@ const SHOP_ITEMS: { type: PowerUpType; icon: string; nameKey: string; descKey: s
 type ShopTab = 'powerups' | 'themes';
 
 export default function ShopScreen() {
+  const styles = useThemedStyles(createStyles);
+  const themeColors = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { coins, xp, powerUps, ownedThemes, activeTheme, buyPowerUp, buyTheme, setActiveTheme } = usePlayerStore(
@@ -65,7 +68,7 @@ export default function ShopScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[themeColors.background, themeColors.backgroundLight, themeColors.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       <View style={styles.header}>
@@ -189,35 +192,35 @@ export default function ShopScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, marginBottom: 16,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.surface,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
   title: { fontSize: 24, fontWeight: '800', color: COLORS.text, letterSpacing: 3 },
   coinBox: {
-    backgroundColor: COLORS.surface, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12,
+    backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12,
   },
   coinText: { color: COLORS.accentGold, fontSize: 14, fontWeight: '800' },
   tabs: {
     flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginBottom: 16,
   },
   tab: {
-    flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: COLORS.surface,
+    flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: theme.surface,
     alignItems: 'center',
   },
-  tabActive: { backgroundColor: COLORS.accent },
+  tabActive: { backgroundColor: theme.accent },
   tabText: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '700' },
   tabTextActive: { color: COLORS.text },
   scrollView: { flex: 1 },
   content: { padding: 16, gap: 16 },
-  itemCard: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 16 },
+  itemCard: { backgroundColor: theme.surface, borderRadius: 16, padding: 16 },
   itemHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   itemIcon: { fontSize: 36, marginRight: 12 },
   itemInfo: { flex: 1 },
@@ -226,18 +229,18 @@ const styles = StyleSheet.create({
   activeLabel: { color: COLORS.success, fontSize: 12, fontWeight: '700', marginTop: 2 },
   lockText: { color: COLORS.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 },
   ownedBadge: {
-    backgroundColor: COLORS.backgroundLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
+    backgroundColor: theme.backgroundLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
   },
   activeBadge: { backgroundColor: COLORS.success },
   ownedText: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '700' },
   buyButton: {
     backgroundColor: COLORS.accentGold, paddingVertical: 12, borderRadius: 12, alignItems: 'center',
   },
-  buyButtonDisabled: { backgroundColor: COLORS.gridLine },
-  buyText: { color: COLORS.background, fontSize: 16, fontWeight: '800' },
+  buyButtonDisabled: { backgroundColor: theme.grid },
+  buyText: { color: theme.background, fontSize: 16, fontWeight: '800' },
   buyTextDisabled: { color: COLORS.textMuted },
   selectButton: {
-    backgroundColor: COLORS.accent, paddingVertical: 12, borderRadius: 12, alignItems: 'center',
+    backgroundColor: theme.accent, paddingVertical: 12, borderRadius: 12, alignItems: 'center',
   },
   selectText: { color: COLORS.text, fontSize: 16, fontWeight: '800' },
   themePreview: {

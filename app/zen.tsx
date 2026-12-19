@@ -7,8 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { useGameStore } from '../src/store/gameStore';
 import GameBoard from '../src/components/GameBoard';
 import { useGameSession } from '../src/hooks/useGameSession';
+import { COLORS } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 
 export default function ZenScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
@@ -18,7 +22,7 @@ export default function ZenScreen() {
 
   return (
     <LinearGradient
-      colors={['#1a2e2e', '#162e3e', '#1a2e2e']}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
     >
       <View style={styles.topBar}>
@@ -40,19 +44,19 @@ export default function ZenScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 16, marginBottom: 8,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)',
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
-  backText: { color: '#94a3b8', fontSize: 18, fontWeight: '700' },
-  modeLabel: { color: '#22c55e', fontSize: 18, fontWeight: '800', letterSpacing: 3 },
+  backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
+  modeLabel: { color: COLORS.success, fontSize: 18, fontWeight: '800', letterSpacing: 3 },
   linesContainer: { alignItems: 'center', marginBottom: 8 },
-  linesLabel: { color: '#64748b', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-  linesValue: { color: '#22c55e', fontSize: 32, fontWeight: '800' },
+  linesLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  linesValue: { color: COLORS.success, fontSize: 32, fontWeight: '800' },
 });

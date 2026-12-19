@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { PowerUpType } from '../constants/config';
 import { LineAxis } from '../game/powerups';
 
@@ -21,6 +22,7 @@ const POWERUP_INFO: Record<PowerUpType, { icon: string; labelKey: string }> = {
 };
 
 function PowerUpBar({ powerUps, activePowerUp, onSelect, clearLineAxis, onToggleClearLineAxis }: PowerUpBarProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   return (
     <View style={styles.container}>
@@ -72,7 +74,7 @@ function PowerUpBar({ powerUps, activePowerUp, onSelect, clearLineAxis, onToggle
 
 export default React.memo(PowerUpBar);
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -81,7 +83,7 @@ const styles = StyleSheet.create({
   },
   button: {
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
@@ -89,7 +91,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   activeButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderWidth: 2,
     borderColor: COLORS.accentGold,
   },
@@ -127,7 +129,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: COLORS.background,
+    color: theme.background,
     fontSize: 11,
     fontWeight: '800',
   },

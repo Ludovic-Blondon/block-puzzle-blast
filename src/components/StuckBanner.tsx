@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 
 interface StuckBannerProps {
   visible: boolean;
@@ -11,6 +12,7 @@ interface StuckBannerProps {
 // Shown over the score when no piece fits but the player still has power-ups:
 // the game only ends once they are used up or the player gives up
 function StuckBanner({ visible, onGiveUp }: StuckBannerProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   if (!visible) return null;
 
@@ -29,14 +31,14 @@ function StuckBanner({ visible, onGiveUp }: StuckBannerProps) {
 
 export default React.memo(StuckBanner);
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFill,
     marginHorizontal: 16,
     marginVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: COLORS.warning,
@@ -59,7 +61,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   button: {
-    backgroundColor: COLORS.backgroundLight,
+    backgroundColor: theme.backgroundLight,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,

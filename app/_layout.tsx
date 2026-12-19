@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { usePlayerStore } from '../src/store/playerStore';
-import { COLORS } from '../src/utils/colors';
+import { getThemeById } from '../src/constants/themes';
 import { ThemeProvider } from '../src/utils/ThemeContext';
 import ErrorBoundary from '../src/components/ErrorBoundary';
 import AchievementToastHost from '../src/components/AchievementToastHost';
@@ -17,6 +17,8 @@ export default function RootLayout() {
   const loadData = usePlayerStore((s) => s.loadData);
   const loaded = usePlayerStore((s) => s.loaded);
   const soundEnabled = usePlayerStore((s) => s.soundEnabled);
+  // Shown behind the screens while they slide: the theme provider is rendered below, read it here
+  const background = usePlayerStore((s) => getThemeById(s.activeTheme).background);
 
   useEffect(() => {
     loadData();
@@ -38,12 +40,12 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: background }]}>
           <StatusBar style="light" />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: COLORS.background },
+              contentStyle: { backgroundColor: background },
               animation: 'slide_from_right',
             }}
           >
@@ -66,6 +68,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
 });

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../utils/colors';
+import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 
 interface ScoreDisplayProps {
   score: number;
@@ -10,6 +11,7 @@ interface ScoreDisplayProps {
 }
 
 function ScoreDisplay({ score, bestScore, coins }: ScoreDisplayProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const scoreScale = useRef(new Animated.Value(1)).current;
 
@@ -42,7 +44,7 @@ function ScoreDisplay({ score, bestScore, coins }: ScoreDisplayProps) {
 
 export default React.memo(ScoreDisplay);
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -56,7 +58,7 @@ const styles = StyleSheet.create({
   },
   scoreBox: {
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     paddingHorizontal: 24,
     paddingVertical: 8,
     borderRadius: 16,

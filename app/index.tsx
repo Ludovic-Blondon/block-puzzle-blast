@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore } from '../src/store/playerStore';
 import { useGameStore } from '../src/store/gameStore';
-import { COLORS } from '../src/utils/colors';
+import { COLORS, withAlpha } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { MODE_CONFIGS, GameMode, getLevelForXP, PRIVACY_POLICY_URL } from '../src/constants/config';
 import DailyReward from '../src/components/DailyReward';
 import MissionPanel from '../src/components/MissionPanel';
@@ -16,6 +17,8 @@ import { hapticMedium } from '../src/utils/haptics';
 const MODES: GameMode[] = ['classic', 'blitz', 'zen', 'daily'];
 
 export default function HomeScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const {
@@ -172,7 +175,7 @@ export default function HomeScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       <ScrollView
@@ -320,7 +323,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -343,7 +346,7 @@ const styles = StyleSheet.create({
   titleAccent: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.accent,
+    color: theme.accent,
     letterSpacing: 6,
     marginTop: -2,
     opacity: 0.8,
@@ -355,7 +358,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -381,7 +384,7 @@ const styles = StyleSheet.create({
   statStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 52, 96, 0.5)',
+    backgroundColor: withAlpha(theme.surface, 0.5),
     borderRadius: 20,
     marginHorizontal: 20,
     paddingHorizontal: 14,
@@ -397,7 +400,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -418,13 +421,13 @@ const styles = StyleSheet.create({
   },
   miniXPBar: {
     height: 4,
-    backgroundColor: COLORS.gridLine,
+    backgroundColor: theme.grid,
     borderRadius: 2,
     overflow: 'hidden',
   },
   miniXPFill: {
     height: '100%',
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 2,
   },
   statDivider: {
@@ -455,11 +458,11 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   playButton: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 20,
     paddingVertical: 18,
     alignItems: 'center',
-    shadowColor: COLORS.accent,
+    shadowColor: theme.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 16,
@@ -498,7 +501,7 @@ const styles = StyleSheet.create({
   modePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -533,7 +536,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    backgroundColor: 'rgba(26, 26, 46, 0.92)',
+    backgroundColor: withAlpha(theme.background, 0.92),
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
     paddingHorizontal: 16,

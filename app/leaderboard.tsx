@@ -6,11 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../src/store/playerStore';
 import { COLORS } from '../src/utils/colors';
+import { useTheme, useThemedStyles, ThemeColors } from '../src/utils/ThemeContext';
 import { GameMode, MODE_CONFIGS } from '../src/constants/config';
 
 const MODES: GameMode[] = ['classic', 'blitz', 'daily'];
 
 export default function LeaderboardScreen() {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const leaderboard = usePlayerStore((s) => s.leaderboard);
@@ -23,7 +26,7 @@ export default function LeaderboardScreen() {
 
   return (
     <LinearGradient
-      colors={[COLORS.background, COLORS.backgroundLight, COLORS.background]}
+      colors={[theme.background, theme.backgroundLight, theme.background]}
       style={[styles.container, { paddingTop: insets.top }]}
     >
       <View style={styles.header}>
@@ -82,14 +85,14 @@ export default function LeaderboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, marginBottom: 16,
   },
   backButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.surface,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   backText: { color: COLORS.textSecondary, fontSize: 18, fontWeight: '700' },
@@ -98,10 +101,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginBottom: 16,
   },
   tab: {
-    flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: COLORS.surface,
+    flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: theme.surface,
     alignItems: 'center',
   },
-  tabActive: { backgroundColor: COLORS.accent },
+  tabActive: { backgroundColor: theme.accent },
   tabText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700' },
   tabTextActive: { color: COLORS.text },
   scrollView: { flex: 1 },
@@ -111,7 +114,7 @@ const styles = StyleSheet.create({
   emptyText: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
   emptySubtext: { color: COLORS.textMuted, fontSize: 14, marginTop: 4 },
   row: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface,
     borderRadius: 14, padding: 16,
   },
   rank: { fontSize: 18, fontWeight: '800', color: COLORS.textSecondary, minWidth: 44 },

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { COLORS } from '../../utils/colors';
+import { useThemedStyles, ThemeColors } from '../../utils/ThemeContext';
 import { getTierColor } from '../../constants/achievements';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -13,6 +14,7 @@ interface AchievementToastProps {
 }
 
 export default function AchievementToast({ name, tier = 'bronze', visible, onDone }: AchievementToastProps) {
+  const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const translateY = useRef(new Animated.Value(-100)).current;
@@ -74,13 +76,13 @@ export default function AchievementToast({ name, tier = 'bronze', visible, onDon
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     position: 'absolute',
     top: 60,
     left: 20,
     right: 20,
-    backgroundColor: COLORS.backgroundLight,
+    backgroundColor: theme.backgroundLight,
     borderRadius: 16,
     padding: 16,
     flexDirection: 'row',
