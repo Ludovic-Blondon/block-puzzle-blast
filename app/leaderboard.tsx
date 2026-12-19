@@ -13,7 +13,7 @@ const MODES: GameMode[] = ['classic', 'blitz', 'daily'];
 export default function LeaderboardScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { leaderboard } = usePlayerStore();
+  const leaderboard = usePlayerStore((s) => s.leaderboard);
   const [selectedMode, setSelectedMode] = useState<GameMode>('classic');
 
   const filteredScores = leaderboard

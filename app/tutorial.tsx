@@ -21,7 +21,7 @@ export default function TutorialScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
-  const { completeTutorial } = usePlayerStore();
+  const completeTutorial = usePlayerStore((s) => s.completeTutorial);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
 
