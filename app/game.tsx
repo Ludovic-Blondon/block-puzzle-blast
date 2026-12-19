@@ -64,7 +64,7 @@ export default function GameScreen() {
     coins,
     bestScore,
     powerUps,
-    usePowerUp,
+    consumePowerUp,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
@@ -239,7 +239,7 @@ export default function GameScreen() {
     grid,
     activePowerUp,
     setActivePowerUp,
-    usePowerUp,
+    consumePowerUp,
     applyBombToGrid,
     applyClearLineToGrid,
     rotatePieceInTray,

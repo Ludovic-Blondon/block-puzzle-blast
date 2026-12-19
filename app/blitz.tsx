@@ -45,7 +45,7 @@ export default function BlitzScreen() {
   } = useGameStore();
 
   const {
-    coins, bestScoreBlitz, powerUps, usePowerUp,
+    coins, bestScoreBlitz, powerUps, consumePowerUp,
   } = usePlayerStore();
 
   const [ghostCells, setGhostCells] = useState<{ row: number; col: number }[]>([]);
@@ -171,7 +171,7 @@ export default function BlitzScreen() {
     grid,
     activePowerUp,
     setActivePowerUp,
-    usePowerUp,
+    consumePowerUp,
     applyBombToGrid,
     applyClearLineToGrid,
     rotatePieceInTray,

@@ -133,7 +133,7 @@ interface PlayerState {
   canClaimDailyReward: () => boolean;
   getDailyRewardDay: () => number;
   buyPowerUp: (type: PowerUpType) => boolean;
-  usePowerUp: (type: PowerUpType) => boolean;
+  consumePowerUp: (type: PowerUpType) => boolean;
   updateMaxComboLines: (linesCleared: number) => void;
   updateMaxStreak: (streak: number) => void;
   addXP: (amount: number) => void;
@@ -442,7 +442,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     return true;
   },
 
-  usePowerUp: (type) => {
+  consumePowerUp: (type) => {
     const { powerUps } = get();
     if (powerUps[type] <= 0) return false;
     set((state) => ({

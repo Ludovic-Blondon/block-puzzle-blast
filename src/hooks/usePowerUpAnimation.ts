@@ -23,7 +23,7 @@ interface UsePowerUpAnimationParams {
   grid: Grid;
   activePowerUp: PowerUpType | null;
   setActivePowerUp: (type: PowerUpType | null) => void;
-  usePowerUp: (type: PowerUpType) => boolean;
+  consumePowerUp: (type: PowerUpType) => boolean;
   applyBombToGrid: (row: number, col: number) => void;
   applyClearLineToGrid: (row: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
@@ -34,7 +34,7 @@ export function usePowerUpAnimation({
   grid,
   activePowerUp,
   setActivePowerUp,
-  usePowerUp,
+  consumePowerUp,
   applyBombToGrid,
   applyClearLineToGrid,
   rotatePieceInTray,
@@ -54,7 +54,7 @@ export function usePowerUpAnimation({
       if (animating) return;
 
       if (activePowerUp === 'bomb') {
-        if (usePowerUp('bomb')) {
+        if (consumePowerUp('bomb')) {
           // Collect affected cells that are filled
           const cells: { row: number; col: number }[] = [];
           for (let r = row - 1; r <= row + 1; r++) {
@@ -70,7 +70,7 @@ export function usePowerUpAnimation({
           soundManager.play('powerUp');
         }
       } else if (activePowerUp === 'clearLine') {
-        if (usePowerUp('clearLine')) {
+        if (consumePowerUp('clearLine')) {
           setLineAnimData({ row });
           setLineAnimTrigger((t) => t + 1);
           setActivePowerUp(null);
@@ -78,7 +78,7 @@ export function usePowerUpAnimation({
         }
       }
     },
-    [animating, activePowerUp, usePowerUp, grid, setActivePowerUp]
+    [animating, activePowerUp, consumePowerUp, grid, setActivePowerUp]
   );
 
   const handlePieceTap = useCallback(
@@ -86,7 +86,7 @@ export function usePowerUpAnimation({
       if (animating) return;
 
       if (activePowerUp === 'rotate') {
-        if (usePowerUp('rotate')) {
+        if (consumePowerUp('rotate')) {
           setRotateAnimData({ pieceIndex });
           setRotateAnimTrigger((t) => t + 1);
           setActivePowerUp(null);
@@ -94,7 +94,7 @@ export function usePowerUpAnimation({
         }
       }
     },
-    [animating, activePowerUp, usePowerUp, setActivePowerUp]
+    [animating, activePowerUp, consumePowerUp, setActivePowerUp]
   );
 
   const onBombComplete = useCallback(() => {
