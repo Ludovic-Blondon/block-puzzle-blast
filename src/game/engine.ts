@@ -1,5 +1,5 @@
 import { GRID_SIZE } from '../constants/config';
-import { PieceShape, getPieceHeight, getPieceWidth } from './pieces';
+import { PIECES, PieceShape, getPieceHeight, getPieceWidth, getPieceCellCount, getRandomPieces } from './pieces';
 
 // Grid cell: 0 = empty, positive number = color index (1-8)
 export type Grid = number[][];
@@ -170,4 +170,20 @@ export function isGameOver(grid: Grid, pieces: PieceShape[]): boolean {
   const remainingPieces = pieces.filter(Boolean);
   if (remainingPieces.length === 0) return false;
   return !canPlaceAnyPiece(grid, remainingPieces);
+}
+
+const MAX_DRAWS = 10;
+const PIECES_BY_SIZE = [...PIECES].sort((a, b) => getPieceCellCount(a) - getPieceCellCount(b));
+
+// A new set where at least one piece fits the grid, so a set never ends the game as it is dealt.
+// Draws again a few times, then swaps the first piece for the smallest one that fits.
+export function drawPlayablePieces(grid: Grid, count: number, random: () => number = Math.random): PieceShape[] {
+  let pieces = getRandomPieces(count, random);
+  for (let draw = 1; draw < MAX_DRAWS && !canPlaceAnyPiece(grid, pieces); draw++) {
+    pieces = getRandomPieces(count, random);
+  }
+  if (canPlaceAnyPiece(grid, pieces)) return pieces;
+
+  const fitting = PIECES_BY_SIZE.find((piece) => canPlaceAnyPiece(grid, [piece]));
+  return fitting ? [fitting, ...pieces.slice(1)] : pieces;
 }

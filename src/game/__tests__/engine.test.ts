@@ -7,6 +7,7 @@ import {
   clearLines,
   canPlaceAnyPiece,
   isGameOver,
+  drawPlayablePieces,
   Grid,
 } from '../engine';
 import { PIECES, PieceShape } from '../pieces';
@@ -189,5 +190,33 @@ describe('isGameOver', () => {
 
   it('returns false with empty pieces array', () => {
     expect(isGameOver(createFullGrid(), [])).toBe(false);
+  });
+});
+
+describe('drawPlayablePieces', () => {
+  // Full grid with a single empty cell: only the dot fits
+  function gridWithOneHole(): Grid {
+    const grid = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 1));
+    grid[4][4] = 0;
+    return grid;
+  }
+
+  it('keeps a set that already fits', () => {
+    const pieces = drawPlayablePieces(createEmptyGrid(), 3);
+    expect(pieces).toHaveLength(3);
+    expect(canPlaceAnyPiece(createEmptyGrid(), pieces)).toBe(true);
+  });
+
+  it('gives a piece that fits when no draw does', () => {
+    // Always draws the last piece, a 3-cell corner that cannot fit a single hole
+    const pieces = drawPlayablePieces(gridWithOneHole(), 3, () => 0.9999);
+    expect(pieces).toHaveLength(3);
+    expect(pieces[0].id).toBe('dot');
+    expect(canPlaceAnyPiece(gridWithOneHole(), pieces)).toBe(true);
+  });
+
+  it('deals the draw as it is when nothing can fit', () => {
+    const full = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 1));
+    expect(drawPlayablePieces(full, 3)).toHaveLength(3);
   });
 });
