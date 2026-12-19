@@ -4,6 +4,7 @@ import { Grid } from '../game/engine';
 import { soundManager } from '../audio/SoundManager';
 import { hapticHeavy, hapticMedium, hapticLight } from '../utils/haptics';
 import { PowerUpType } from '../constants/config';
+import { LineAxis } from '../game/powerups';
 
 interface BombAnimData {
   centerRow: number;
@@ -12,7 +13,8 @@ interface BombAnimData {
 }
 
 interface LineAnimData {
-  row: number;
+  axis: LineAxis;
+  index: number;
 }
 
 interface RotateAnimData {
@@ -23,9 +25,11 @@ interface UsePowerUpAnimationParams {
   grid: Grid;
   activePowerUp: PowerUpType | null;
   setActivePowerUp: (type: PowerUpType | null) => void;
+  // What the Clear power-up empties: the row or the column of the cell the player taps
+  clearLineAxis: LineAxis;
   consumePowerUp: (type: PowerUpType) => boolean;
   applyBombToGrid: (row: number, col: number) => void;
-  applyClearLineToGrid: (row: number) => void;
+  applyClearLineToGrid: (axis: LineAxis, index: number) => void;
   rotatePieceInTray: (pieceIndex: number) => void;
   setShakeTrigger: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -34,6 +38,7 @@ export function usePowerUpAnimation({
   grid,
   activePowerUp,
   setActivePowerUp,
+  clearLineAxis,
   consumePowerUp,
   applyBombToGrid,
   applyClearLineToGrid,
@@ -71,14 +76,14 @@ export function usePowerUpAnimation({
         }
       } else if (activePowerUp === 'clearLine') {
         if (consumePowerUp('clearLine')) {
-          setLineAnimData({ row });
+          setLineAnimData({ axis: clearLineAxis, index: clearLineAxis === 'row' ? row : col });
           setLineAnimTrigger((t) => t + 1);
           setActivePowerUp(null);
           soundManager.play('powerUp');
         }
       }
     },
-    [animating, activePowerUp, consumePowerUp, grid, setActivePowerUp]
+    [animating, activePowerUp, consumePowerUp, grid, setActivePowerUp, clearLineAxis]
   );
 
   const handlePieceTap = useCallback(
@@ -108,7 +113,7 @@ export function usePowerUpAnimation({
 
   const onLineComplete = useCallback(() => {
     if (lineAnimData) {
-      applyClearLineToGrid(lineAnimData.row);
+      applyClearLineToGrid(lineAnimData.axis, lineAnimData.index);
       hapticMedium();
     }
     setLineAnimData(null);

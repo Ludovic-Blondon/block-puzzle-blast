@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/gameStore';
 import { usePlayerStore } from '../store/playerStore';
 import { GRID_SIZE, CELL_GAP, PowerUpType } from '../constants/config';
+import { LineAxis } from '../game/powerups';
 import { usePieceDrag } from '../hooks/usePieceDrag';
 import { usePowerUpAnimation } from '../hooks/usePowerUpAnimation';
 import Grid from './Grid';
@@ -53,6 +54,7 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
     usePieceDrag();
 
   const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
+  const [clearLineAxis, setClearLineAxis] = useState<LineAxis>('row');
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [scoreFlyTrigger, setScoreFlyTrigger] = useState(0);
   const [lastPoints, setLastPoints] = useState(0);
@@ -67,6 +69,7 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
     grid,
     activePowerUp,
     setActivePowerUp,
+    clearLineAxis,
     consumePowerUp,
     applyBombToGrid,
     applyClearLineToGrid,
@@ -133,7 +136,8 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
             )}
             {lineAnimData && (
               <LineSweep
-                row={lineAnimData.row}
+                axis={lineAnimData.axis}
+                index={lineAnimData.index}
                 cellSize={cellSize}
                 gridWidth={gridSize}
                 trigger={lineAnimTrigger}
@@ -152,7 +156,13 @@ export default function GameBoard({ withPowerUps = false }: GameBoardProps) {
       )}
 
       {withPowerUps && (
-        <PowerUpBar powerUps={powerUps} activePowerUp={activePowerUp} onSelect={handlePowerUpSelect} />
+        <PowerUpBar
+          powerUps={powerUps}
+          activePowerUp={activePowerUp}
+          onSelect={handlePowerUpSelect}
+          clearLineAxis={clearLineAxis}
+          onToggleClearLineAxis={() => setClearLineAxis(clearLineAxis === 'row' ? 'col' : 'row')}
+        />
       )}
 
       <BlockTray

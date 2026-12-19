@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyBomb, applyClearRow, rotatePiece } from '../powerups';
+import { applyBomb, applyClearRow, applyClearColumn, applyClearLine, rotatePiece } from '../powerups';
 import { createEmptyGrid, Grid } from '../engine';
 import { PIECES, PieceShape } from '../pieces';
 import { GRID_SIZE } from '../../constants/config';
@@ -58,6 +58,30 @@ describe('applyClearRow', () => {
     const grid = createFullGrid();
     const result = applyClearRow(grid, -1);
     expect(result).toEqual(grid);
+  });
+});
+
+describe('applyClearColumn', () => {
+  it('clears entire column', () => {
+    const grid = createFullGrid();
+    const result = applyClearColumn(grid, 7);
+    for (let r = 0; r < GRID_SIZE; r++) {
+      expect(result[r][7]).toBe(0);
+    }
+    expect(result[0][6]).toBe(1); // other cols untouched
+  });
+
+  it('returns unchanged grid for out of bounds', () => {
+    const grid = createFullGrid();
+    expect(applyClearColumn(grid, 10)).toEqual(grid);
+  });
+});
+
+describe('applyClearLine', () => {
+  it('clears the row or the column the player chose', () => {
+    const grid = createFullGrid();
+    expect(applyClearLine(grid, 'row', 2)).toEqual(applyClearRow(grid, 2));
+    expect(applyClearLine(grid, 'col', 2)).toEqual(applyClearColumn(grid, 2));
   });
 });
 
