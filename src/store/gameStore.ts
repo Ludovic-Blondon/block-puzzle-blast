@@ -19,7 +19,6 @@ import { getTodayKey } from '../utils/date';
 export interface GamePiece {
   piece: PieceShape;
   colorIndex: number;
-  placed: boolean;
 }
 
 interface GameState {
@@ -47,7 +46,6 @@ interface GameState {
 
   // Classic mode: levels
   level: number;
-  lastLevel: number; // Track for level-up detection
 
   // Blitz mode
   timeRemaining: number;
@@ -86,7 +84,6 @@ function generateNewPieces(): GamePiece[] {
   return pieces.map((piece) => ({
     piece,
     colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length) + 1,
-    placed: false,
   }));
 }
 
@@ -95,7 +92,6 @@ function generateSeededPieces(seed: string, index: number): GamePiece[] {
   return pieces.map((piece) => ({
     piece,
     colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length) + 1,
-    placed: false,
   }));
 }
 
@@ -141,7 +137,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   mode: 'classic',
   level: 1,
-  lastLevel: 1,
 
   timeRemaining: BLITZ_DURATION,
   timerRunning: false,
@@ -175,7 +170,6 @@ export const useGameStore = create<GameState>((set, get) => ({
       resultRecorded: false,
       mode,
       level: 1,
-      lastLevel: 1,
       timeRemaining: BLITZ_DURATION,
       timerRunning: mode === 'blitz',
       zenLinesCleared: 0,
@@ -201,7 +195,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         zenLinesCleared,
       } = get();
       const gamePiece = currentPieces[pieceIndex];
-      if (!gamePiece || gamePiece.placed) return false;
+      if (!gamePiece) return false;
 
       // A drag can end after the game did (blitz time out): its result is already recorded
       if (get().isGameOver) return false;
@@ -221,7 +215,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         newStreak
       );
 
-      // Mark piece as placed
+      // Placed pieces leave an empty slot in the tray
       const newPieces = [...currentPieces];
       newPieces[pieceIndex] = null;
 

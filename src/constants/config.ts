@@ -1,7 +1,6 @@
 export const GRID_SIZE = 10;
 export const CELL_GAP = 2;
 
-export const DAILY_REWARD_COINS = 50;
 export const COMBO_MULTIPLIER_BASE = 1;
 export const STREAK_BONUS = 10;
 export const POINTS_PER_LINE = 100;
@@ -91,9 +90,10 @@ export const DAILY_REWARDS = [
 ];
 
 // Mode configs
-export const MODE_CONFIGS: Record<GameMode, { name: string; icon: string; color: string; description: string }> = {
-  classic: { name: 'Classic', icon: '🎮', color: '#e94560', description: 'Classic block puzzle' },
-  blitz: { name: 'Blitz', icon: '⚡', color: '#f59e0b', description: '60 seconds to score big' },
-  zen: { name: 'Zen', icon: '🧘', color: '#22c55e', description: 'Relax, no game over' },
-  daily: { name: 'Daily', icon: '📅', color: '#a855f7', description: 'Daily challenge for all' },
+// Mode names are translated under `modes.*`
+export const MODE_CONFIGS: Record<GameMode, { icon: string; color: string }> = {
+  classic: { icon: '🎮', color: '#e94560' },
+  blitz: { icon: '⚡', color: '#f59e0b' },
+  zen: { icon: '🧘', color: '#22c55e' },
+  daily: { icon: '📅', color: '#a855f7' },
 };
