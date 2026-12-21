@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GameMode, GRID_SIZE } from '../constants/config';
 import type { PieceShape } from '../game/pieces';
+import { scheduleSave, flushSaves } from './saveScheduler';
 
 export const SAVED_GAMES_KEY = 'block_puzzle_blast_games';
 // Written in the save, to convert older saves when the format changes
 const SAVED_GAMES_VERSION = 1;
-const WRITE_DELAY_MS = 500;
 
 const MODES: GameMode[] = ['classic', 'blitz', 'zen', 'daily'];
 
@@ -96,33 +96,13 @@ export async function readSavedGames(today: string): Promise<SavedGames> {
   }
 }
 
-let writeTimeout: ReturnType<typeof setTimeout> | null = null;
-let pendingGames: SavedGames | null = null;
-
-async function write(games: SavedGames) {
-  try {
-    await AsyncStorage.setItem(SAVED_GAMES_KEY, JSON.stringify({ version: SAVED_GAMES_VERSION, games }));
-  } catch (e) {
-    console.warn('Failed to save games:', e);
-  }
-}
-
-// Saves after every move are grouped: only the last state is written
+// Saves after every move are grouped (only the last state is written), with the player's save
 export function writeSavedGames(games: SavedGames) {
-  pendingGames = games;
-  if (writeTimeout) clearTimeout(writeTimeout);
-  writeTimeout = setTimeout(() => {
-    writeTimeout = null;
-    const games = pendingGames;
-    pendingGames = null;
-    if (games) write(games);
-  }, WRITE_DELAY_MS);
+  scheduleSave('games', () => [SAVED_GAMES_KEY, JSON.stringify({ version: SAVED_GAMES_VERSION, games })]);
 }
 
-// Writes now: the app is going to the background and may be closed there
+// Writes now, with the player's pending save
 export function flushSavedGames(games: SavedGames): Promise<void> {
-  if (writeTimeout) clearTimeout(writeTimeout);
-  writeTimeout = null;
-  pendingGames = null;
-  return write(games);
+  writeSavedGames(games);
+  return flushSaves();
 }

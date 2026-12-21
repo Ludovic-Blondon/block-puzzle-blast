@@ -26,10 +26,11 @@ export default function DailyScreen() {
 
   const {
     isGameOver, dailyMovesLeft, dailyObjective, dailyLinesCleared, dailyCompleted, dailyRewarded,
-    startNewGame,
+    lastScoreResult, startNewGame,
   } = useGameStore(
     useShallow((s) => ({
       isGameOver: s.isGameOver,
+      lastScoreResult: s.lastScoreResult,
       dailyMovesLeft: s.dailyMovesLeft,
       dailyObjective: s.dailyObjective,
       dailyLinesCleared: s.dailyLinesCleared,
@@ -41,10 +42,11 @@ export default function DailyScreen() {
   const lastDailyChallengeReward = usePlayerStore((s) => s.lastDailyChallengeReward);
 
   // The objective and its reward are recorded by the game store
-  // Only when the objective is reached in front of the player, not when a completed run is resumed
+  // Only when a move reaches the objective in front of the player, not when a completed run is resumed:
+  // resuming clears the last move's result, even once the screen is open
   const wasCompleted = useRef(dailyCompleted);
   useEffect(() => {
-    if (dailyCompleted && !wasCompleted.current) soundManager.play('achievement');
+    if (dailyCompleted && !wasCompleted.current && lastScoreResult) soundManager.play('achievement');
     wasCompleted.current = dailyCompleted;
   }, [dailyCompleted]);
 

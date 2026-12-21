@@ -18,6 +18,7 @@ import { usePlayerStore } from './playerStore';
 import { getTodayKey } from '../utils/date';
 import { getDailyChallenge } from '../game/daily';
 import { SavedGame, SavedGames, readSavedGames, writeSavedGames, flushSavedGames } from './savedGames';
+import { flushSaves } from './saveScheduler';
 
 export interface GamePiece {
   piece: PieceShape;
@@ -25,6 +26,9 @@ export interface GamePiece {
 }
 
 interface GameState {
+  // Set once a game is started or resumed. Until then the store holds the game it was created with,
+  // never played: it must not be saved over the saved game of its mode.
+  started: boolean;
   grid: Grid;
   currentPieces: (GamePiece | null)[];
   score: number;
@@ -144,13 +148,15 @@ function setSavedGames(savedGames: SavedGames) {
   writeSavedGames(savedGames);
 }
 
-// The game ended or was left: there is nothing to resume
+// The game ended or was left: there is nothing to resume. Written at once, with the result it
+// recorded: a crash must not leave a game to resume whose result was already counted.
 function forgetGame(mode: GameMode) {
   const { savedGames } = useGameStore.getState();
   if (!savedGames[mode]) return;
   const remaining = { ...savedGames };
   delete remaining[mode];
-  setSavedGames(remaining);
+  useGameStore.setState({ savedGames: remaining });
+  flushSavedGames(remaining);
 }
 
 // Grants the end-of-game rewards (best score, XP, leaderboard) once per game and returns the state to
@@ -178,6 +184,7 @@ function finishGame(extra: Partial<GameState> = {}) {
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
+  started: false,
   grid: createEmptyGrid(),
   currentPieces: generateNewPieces(createEmptyGrid()),
   score: 0,
@@ -234,6 +241,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const pieces = mode === 'daily' ? generateSeededPieces(seed, 0) : generateNewPieces(createEmptyGrid());
 
     set({
+      started: true,
       grid: createEmptyGrid(),
       currentPieces: pieces,
       score: 0,
@@ -266,8 +274,15 @@ export const useGameStore = create<GameState>((set, get) => ({
   resumeGame: (mode) => {
     const saved = get().savedGames[mode];
     if (!saved) return false;
+    // The app can stay open past midnight: yesterday's daily challenge is over, and finishing it would
+    // claim today's reward
+    if (mode === 'daily' && saved.dailySeed !== getTodayKey()) {
+      forgetGame(mode);
+      return false;
+    }
     set({
       ...saved,
+      started: true,
       isGameOver: false,
       isStuck: false,
       lastClearResult: null,
@@ -284,14 +299,17 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   saveGameNow: () => {
     const state = get();
-    let { savedGames } = state;
-    // The blitz clock does not save every second: save the time left now. A game that was left has no
-    // save any more, and must not get one back.
-    if (savedGames[state.mode] && !state.isGameOver) {
-      savedGames = { ...savedGames, [state.mode]: toSavedGame(state) };
-      set({ savedGames });
+    // Before the saves are read, the games in memory are none: writing them would erase every save
+    if (!state.savedGamesLoaded) return flushSaves();
+    // The blitz clock does not save every second: save the time left now. Only a game under way gets
+    // its save refreshed: not one ended or left, which must not get it back, nor the game the store
+    // was created with, which would replace the saved game of its mode.
+    const underWay = state.started && !state.isGameOver && !state.resultRecorded && state.movesPlayed > 0;
+    if (underWay && state.savedGames[state.mode]) {
+      setSavedGames({ ...state.savedGames, [state.mode]: toSavedGame(state) });
     }
-    return flushSavedGames(savedGames);
+    // The games' save, if it changed, and the player's pending one
+    return flushSaves();
   },
 
   pauseGame: () => {
@@ -390,12 +408,16 @@ export const useGameStore = create<GameState>((set, get) => ({
         updates.timeRemaining = get().timeRemaining + timeBonus;
       }
 
-      let dailyObjectiveReached = false;
       if (mode === 'daily') {
         updates.dailyMovesLeft = dailyMovesLeft - 1;
         updates.dailyLinesCleared = dailyLinesCleared + clearResult.linesCleared;
         updates.dailySetIndex = nextDailySetIndex;
-        dailyObjectiveReached = !dailyCompleted && updates.dailyLinesCleared >= dailyObjective;
+        // In the same update as the move, so the game saved after it knows the objective was reached
+        // and whether it was rewarded: resumed after a crash, it must not reach it a second time
+        if (!dailyCompleted && updates.dailyLinesCleared >= dailyObjective) {
+          updates.dailyCompleted = true;
+          updates.dailyRewarded = usePlayerStore.getState().claimDailyChallengeReward();
+        }
       }
 
       if (mode === 'zen') {
@@ -404,16 +426,12 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       set(updates);
 
-      const player = usePlayerStore.getState();
-      player.recordPlacement(mode, {
+      usePlayerStore.getState().recordPlacement(mode, {
         linesCleared: clearResult.linesCleared,
         points: scoreResult.points,
         coinsEarned: scoreResult.coinsEarned,
         streak: newStreak,
       });
-      if (dailyObjectiveReached) {
-        set({ dailyCompleted: true, dailyRewarded: player.claimDailyChallengeReward() });
-      }
 
       // Check game over after state update (synchronously, so no render sees a stale stuck state)
       get().checkGameOver();
@@ -532,10 +550,11 @@ export const useGameStore = create<GameState>((set, get) => ({
 }));
 
 // Every change to the board (a move, a power-up) saves the unfinished game. A game ended or left is not
-// saved, nor one where nothing was played yet, nor any before the saves were read (it would overwrite
-// the other modes' games).
+// saved, nor one where nothing was played yet, nor the game the store was created with, nor any before
+// the saves were read (it would overwrite the other modes' games).
 useGameStore.subscribe((state, prev) => {
   if (state.grid === prev.grid && state.currentPieces === prev.currentPieces) return;
-  if (!state.savedGamesLoaded || state.isGameOver || state.resultRecorded || state.movesPlayed === 0) return;
+  if (!state.savedGamesLoaded || !state.started) return;
+  if (state.isGameOver || state.resultRecorded || state.movesPlayed === 0) return;
   setSavedGames({ ...state.savedGames, [state.mode]: toSavedGame(state) });
 });
