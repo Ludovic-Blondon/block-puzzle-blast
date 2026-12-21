@@ -12,9 +12,16 @@ import {
   GameMode,
 } from '../constants/config';
 import { ACHIEVEMENT_DEFINITIONS, AchievementDefinition } from '../constants/achievements';
-import { getDailyMissions, getWeeklyMissions, MissionDefinition, MissionTrackingKey } from '../constants/missions';
+import {
+  getDailyMissions,
+  getWeeklyMissions,
+  WEEKLY_MISSIONS,
+  MissionDefinition,
+  MissionTrackingKey,
+} from '../constants/missions';
 import { THEMES } from '../constants/themes';
 import { getTodayKey, getYesterdayKey, getWeekKey } from '../utils/date';
+import { scheduleSave, SaveEntry } from './saveScheduler';
 
 interface Achievement {
   id: string;
@@ -170,13 +177,66 @@ const SAVE_VERSION = 1;
 // Set when the save on disk could not be read: saving now would replace it with defaults
 let saveBlocked = false;
 
-let saveTimeout: ReturnType<typeof setTimeout> | null = null;
-function debouncedSave(saveFn: () => Promise<void>) {
-  if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => {
-    saveFn();
-    saveTimeout = null;
-  }, 300);
+// Written with the unfinished games, so a resumed game always matches the coins and stats it earned
+function debouncedSave() {
+  scheduleSave('player', () => toSaveEntry(usePlayerStore.getState()));
+}
+
+// The week number saved before weekly missions were keyed by ISO week and year: weeks started on
+// Saturday, and the year was left out
+function getLegacyWeekNumber(date: Date = new Date()): number {
+  const start = new Date(date.getFullYear(), 0, 1);
+  return Math.ceil(((date.getTime() - start.getTime()) / 86400000 + start.getDay() + 1) / 7);
+}
+
+// Saves from before versioning hold a bare week number: the missions of the week still under way keep
+// their progress (and unclaimed rewards) instead of being redrawn. Drawn for that number, not for
+// getWeekKey(), their definitions are looked up by id among all WEEKLY_MISSIONS.
+function migrateWeeklyMissionsWeek(save: Record<string, any>): number {
+  const week = save.weeklyMissionsWeek ?? 0;
+  if (save.version === undefined && week === getLegacyWeekNumber()) return getWeekKey();
+  return week;
+}
+
+// The player's save, or null while saving is blocked
+function toSaveEntry(s: PlayerState): SaveEntry | null {
+  if (saveBlocked) return null;
+  return [
+    STORAGE_KEY,
+    JSON.stringify({
+      version: SAVE_VERSION,
+      coins: s.coins,
+      bestScore: s.bestScore,
+      bestScoreBlitz: s.bestScoreBlitz,
+      gamesPlayed: s.gamesPlayed,
+      totalLinesCleared: s.totalLinesCleared,
+      maxComboLines: s.maxComboLines,
+      maxStreak: s.maxStreak,
+      totalPiecesPlaced: s.totalPiecesPlaced,
+      totalPowerUpsUsed: s.totalPowerUpsUsed,
+      totalComboCount: s.totalComboCount,
+      totalScoreAccumulated: s.totalScoreAccumulated,
+      dailyChallengesCompleted: s.dailyChallengesCompleted,
+      lastDailyChallengeReward: s.lastDailyChallengeReward,
+      zenLinesCleared: s.zenLinesCleared,
+      xp: s.xp,
+      lastDailyReward: s.lastDailyReward,
+      dailyRewardsClaimed: s.dailyRewardsClaimed,
+      dailyStreak: s.dailyStreak,
+      dailyMissionsDate: s.dailyMissionsDate,
+      dailyMissions: s.dailyMissions,
+      weeklyMissionsWeek: s.weeklyMissionsWeek,
+      weeklyMissions: s.weeklyMissions,
+      missionsCompleted: s.missionsCompleted,
+      powerUps: s.powerUps,
+      achievements: s.achievements,
+      ownedThemes: s.ownedThemes,
+      activeTheme: s.activeTheme,
+      hasCompletedTutorial: s.hasCompletedTutorial,
+      soundEnabled: s.soundEnabled,
+      leaderboard: s.leaderboard,
+    }),
+  ];
 }
 
 function buildAchievements(): Achievement[] {
@@ -227,7 +287,7 @@ function fromSave(parsed: unknown): Partial<PlayerState> {
     dailyStreak: save.dailyStreak ?? 0,
     dailyMissionsDate: save.dailyMissionsDate ?? null,
     dailyMissions: save.dailyMissions ?? [],
-    weeklyMissionsWeek: save.weeklyMissionsWeek ?? 0,
+    weeklyMissionsWeek: migrateWeeklyMissionsWeek(save),
     weeklyMissions: save.weeklyMissions ?? [],
     missionsCompleted: save.missionsCompleted ?? 0,
     powerUps: save.powerUps ?? { bomb: 0, clearLine: 0, rotate: 0 },
@@ -302,45 +362,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   saveData: async () => {
-    if (saveBlocked) return;
-    const s = get();
+    const entry = toSaveEntry(get());
+    if (!entry) return;
     try {
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          version: SAVE_VERSION,
-          coins: s.coins,
-          bestScore: s.bestScore,
-          bestScoreBlitz: s.bestScoreBlitz,
-          gamesPlayed: s.gamesPlayed,
-          totalLinesCleared: s.totalLinesCleared,
-          maxComboLines: s.maxComboLines,
-          maxStreak: s.maxStreak,
-          totalPiecesPlaced: s.totalPiecesPlaced,
-          totalPowerUpsUsed: s.totalPowerUpsUsed,
-          totalComboCount: s.totalComboCount,
-          totalScoreAccumulated: s.totalScoreAccumulated,
-          dailyChallengesCompleted: s.dailyChallengesCompleted,
-          lastDailyChallengeReward: s.lastDailyChallengeReward,
-          zenLinesCleared: s.zenLinesCleared,
-          xp: s.xp,
-          lastDailyReward: s.lastDailyReward,
-          dailyRewardsClaimed: s.dailyRewardsClaimed,
-          dailyStreak: s.dailyStreak,
-          dailyMissionsDate: s.dailyMissionsDate,
-          dailyMissions: s.dailyMissions,
-          weeklyMissionsWeek: s.weeklyMissionsWeek,
-          weeklyMissions: s.weeklyMissions,
-          missionsCompleted: s.missionsCompleted,
-          powerUps: s.powerUps,
-          achievements: s.achievements,
-          ownedThemes: s.ownedThemes,
-          activeTheme: s.activeTheme,
-          hasCompletedTutorial: s.hasCompletedTutorial,
-          soundEnabled: s.soundEnabled,
-          leaderboard: s.leaderboard,
-        })
-      );
+      await AsyncStorage.setItem(...entry);
     } catch {
       // Silent fail
     }
@@ -355,7 +380,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { coins } = get();
     if (coins < amount) return false;
     set({ coins: coins - amount });
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -429,7 +454,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     set(updates as any);
     get().checkAchievements();
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -439,7 +464,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set((state) => ({
       powerUps: { ...state.powerUps, [type]: state.powerUps[type] + 1 },
     }));
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -450,7 +475,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       powerUps: { ...state.powerUps, [type]: state.powerUps[type] - 1 },
     }));
     get().incrementPowerUpsUsed();
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -480,7 +505,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (newLevel > oldLevel) {
       get().checkAchievements();
     }
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   addScoreXP: (score, mode = 'classic') => {
@@ -616,7 +641,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (unlocked.length > 0) {
       set({ achievements, achievementToasts: [...state.achievementToasts, ...unlocked] });
     }
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   dismissAchievementToast: () => {
@@ -656,7 +681,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     if (Object.keys(updates).length > 0) {
       set(updates as any);
-      debouncedSave(() => get().saveData());
+      debouncedSave();
     }
   },
 
@@ -665,7 +690,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     get().refreshMissions();
     const state = get();
     const allDaily = [...(getDailyMissions(state.dailyMissionsDate || getTodayKey()))];
-    const allWeekly = [...getWeeklyMissions(state.weeklyMissionsWeek || getWeekKey())];
 
     let dailyChanged = false;
     const newDaily = state.dailyMissions.map((m) => {
@@ -679,7 +703,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     let weeklyChanged = false;
     const newWeekly = state.weeklyMissions.map((m) => {
-      const def = allWeekly.find((d) => d.id === m.id);
+      const def = WEEKLY_MISSIONS.find((d) => d.id === m.id);
       if (def && def.trackingKey === key && !m.claimed) {
         weeklyChanged = true;
         return { ...m, progress: Math.min(m.progress + amount, m.target) };
@@ -692,14 +716,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         dailyMissions: dailyChanged ? newDaily : state.dailyMissions,
         weeklyMissions: weeklyChanged ? newWeekly : state.weeklyMissions,
       });
-      debouncedSave(() => get().saveData());
+      debouncedSave();
     }
   },
 
   claimMission: (missionId, type) => {
     const state = get();
     const allDaily = getDailyMissions(state.dailyMissionsDate || getTodayKey());
-    const allWeekly = getWeeklyMissions(state.weeklyMissionsWeek || getWeekKey());
 
     if (type === 'daily') {
       const idx = state.dailyMissions.findIndex((m) => m.id === missionId);
@@ -726,7 +749,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const mission = state.weeklyMissions[idx];
       if (mission.claimed || mission.progress < mission.target) return false;
 
-      const def = allWeekly.find((d) => d.id === missionId);
+      const def = WEEKLY_MISSIONS.find((d) => d.id === missionId);
       if (!def) return false;
 
       const newMissions = [...state.weeklyMissions];
@@ -741,7 +764,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       get().checkAchievements();
     }
 
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -754,7 +777,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     set({ ownedThemes: [...state.ownedThemes, themeId] });
     get().checkAchievements();
-    debouncedSave(() => get().saveData());
+    debouncedSave();
     return true;
   },
 
@@ -762,17 +785,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { ownedThemes } = get();
     if (!ownedThemes.includes(themeId)) return;
     set({ activeTheme: themeId });
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   completeTutorial: () => {
     set({ hasCompletedTutorial: true });
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   setSoundEnabled: (enabled) => {
     set({ soundEnabled: enabled });
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   addLeaderboardEntry: (score, mode) => {
@@ -782,7 +805,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       .sort((a, b) => b.score - a.score)
       .slice(0, LEADERBOARD_SIZE_PER_MODE);
     set({ leaderboard: [...state.leaderboard.filter((e) => e.mode !== mode), ...modeEntries] });
-    debouncedSave(() => get().saveData());
+    debouncedSave();
   },
 
   recordPlacement: (mode, { linesCleared, points, coinsEarned, streak }) => {

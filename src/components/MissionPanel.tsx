@@ -5,7 +5,7 @@ import { COLORS, withAlpha } from '../utils/colors';
 import { useThemedStyles, ThemeColors } from '../utils/ThemeContext';
 import { useShallow } from 'zustand/react/shallow';
 import { usePlayerStore, MissionProgress } from '../store/playerStore';
-import { getDailyMissions, getWeeklyMissions } from '../constants/missions';
+import { getDailyMissions, WEEKLY_MISSIONS } from '../constants/missions';
 import { hapticSuccess } from '../utils/haptics';
 import { getTodayKey } from '../utils/date';
 
@@ -16,20 +16,17 @@ export default function MissionPanel() {
     dailyMissions,
     weeklyMissions,
     dailyMissionsDate,
-    weeklyMissionsWeek,
     claimMission,
   } = usePlayerStore(
     useShallow((s) => ({
       dailyMissions: s.dailyMissions,
       weeklyMissions: s.weeklyMissions,
       dailyMissionsDate: s.dailyMissionsDate,
-      weeklyMissionsWeek: s.weeklyMissionsWeek,
       claimMission: s.claimMission,
     }))
   );
 
   const dailyDefs = getDailyMissions(dailyMissionsDate || getTodayKey());
-  const weeklyDefs = getWeeklyMissions(weeklyMissionsWeek || 0);
 
   const handleClaim = (id: string, type: 'daily' | 'weekly') => {
     const success = claimMission(id, type);
@@ -37,7 +34,7 @@ export default function MissionPanel() {
   };
 
   const renderMission = (m: MissionProgress, type: 'daily' | 'weekly') => {
-    const defs = type === 'daily' ? dailyDefs : weeklyDefs;
+    const defs = type === 'daily' ? dailyDefs : WEEKLY_MISSIONS;
     const def = defs.find((d) => d.id === m.id);
     if (!def) return null;
 

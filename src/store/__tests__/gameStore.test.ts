@@ -5,6 +5,8 @@ import { PIECES, getSeededRandomPieces } from '../../game/pieces';
 import { getDailyChallenge } from '../../game/daily';
 import { createEmptyGrid, canPlaceAnyPiece, Grid } from '../../game/engine';
 import { GRID_SIZE, BLITZ_DURATION } from '../../constants/config';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SAVED_GAMES_KEY } from '../savedGames';
 
 function gamePiece(id: string): GamePiece {
   return { piece: PIECES.find((p) => p.id === id)!, colorIndex: 1 };
@@ -263,6 +265,28 @@ describe('gameStore', () => {
       expect(usePlayerStore.getState().dailyChallengesCompleted).toBe(1);
     });
 
+    it('saves the daily objective as reached with the move that reaches it', () => {
+      // Set by a later update that saved nothing: resumed after a crash, the run reached the objective a
+      // second time, and showed it as not rewarded
+      useGameStore.setState({ savedGamesLoaded: true });
+      useGameStore.getState().startNewGame('daily');
+      useGameStore.setState({
+        grid: gridOneCellFromLine(),
+        dailyLinesCleared: 7,
+        currentPieces: [gamePiece('dot'), gamePiece('dot'), null],
+      });
+      useGameStore.getState().tryPlacePiece(0, 0, 0);
+
+      const saved = useGameStore.getState().savedGames.daily!;
+      expect(saved).toMatchObject({ dailyCompleted: true, dailyRewarded: true });
+
+      useGameStore.getState().startNewGame('zen');
+      useGameStore.getState().resumeGame('daily');
+      useGameStore.getState().tryPlacePiece(1, 5, 5);
+      expect(useGameStore.getState().dailyRewarded).toBe(true);
+      expect(usePlayerStore.getState().dailyChallengesCompleted).toBe(1);
+    });
+
     it('ranks a daily run by lines cleared when it ends', () => {
       useGameStore.getState().startNewGame('daily');
       useGameStore.setState({
@@ -283,6 +307,84 @@ describe('gameStore', () => {
     beforeEach(() => {
       useGameStore.setState({ savedGamesLoaded: true });
       useGameStore.setState({ currentPieces: [gamePiece('dot'), gamePiece('dot'), gamePiece('sq2')] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // The app starts again: the store holds the game it is created with, and has not read the saves yet
+    function relaunch() {
+      useGameStore.setState({
+        started: false,
+        grid: createEmptyGrid(),
+        score: 0,
+        movesPlayed: 0,
+        savedGames: {},
+        savedGamesLoaded: false,
+      });
+    }
+
+    async function readSavedGamesFromDisk() {
+      useGameStore.setState({ savedGames: {}, savedGamesLoaded: false });
+      await useGameStore.getState().loadSavedGames();
+      return useGameStore.getState().savedGames;
+    }
+
+    it('keeps the saved game when the app goes to the background before a game is opened', async () => {
+      // The game the store is created with was saved over it: resuming showed an empty board
+      useGameStore.getState().tryPlacePiece(0, 4, 4);
+      await useGameStore.getState().saveGameNow();
+      relaunch();
+      await useGameStore.getState().loadSavedGames();
+
+      await useGameStore.getState().saveGameNow();
+
+      expect(useGameStore.getState().savedGames.classic?.movesPlayed).toBe(1);
+      expect((await readSavedGamesFromDisk()).classic?.grid[4][4]).toBe(1);
+    });
+
+    it('erases no saved game when the app goes to the background before they are read', async () => {
+      // The games in memory were still none, and were written over every save
+      useGameStore.getState().tryPlacePiece(0, 4, 4);
+      await useGameStore.getState().saveGameNow();
+      relaunch();
+
+      await useGameStore.getState().saveGameNow();
+
+      expect((await readSavedGamesFromDisk()).classic?.grid[4][4]).toBe(1);
+    });
+
+    it("does not resume yesterday's daily challenge after midnight", () => {
+      // The home screen can stay open past midnight: finishing it claimed today's reward
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 18, 23, 58));
+      useGameStore.getState().startNewGame('daily');
+      useGameStore.setState({ currentPieces: [gamePiece('dot'), gamePiece('dot'), gamePiece('dot')] });
+      useGameStore.getState().tryPlacePiece(0, 4, 4);
+      useGameStore.getState().startNewGame('zen');
+
+      vi.setSystemTime(new Date(2026, 11, 19, 0, 2));
+
+      expect(useGameStore.getState().resumeGame('daily')).toBe(false);
+      expect(useGameStore.getState().mode).toBe('zen');
+      expect(useGameStore.getState().savedGames.daily).toBeUndefined();
+    });
+
+    it('writes the game and the coins it earned together', async () => {
+      // Saved after different delays, a crash in between left the game a move behind its coins, or the
+      // other way round
+      useGameStore.setState({ grid: gridOneCellFromLine() });
+      useGameStore.getState().tryPlacePiece(0, 0, 0);
+      const { sessionCoins } = useGameStore.getState();
+      expect(sessionCoins).toBeGreaterThan(0);
+
+      await useGameStore.getState().saveGameNow();
+
+      const player = JSON.parse((await AsyncStorage.getItem('block_puzzle_blast_player'))!);
+      const games = JSON.parse((await AsyncStorage.getItem(SAVED_GAMES_KEY))!);
+      expect(player.coins).toBe(sessionCoins);
+      expect(games.games.classic.sessionCoins).toBe(sessionCoins);
     });
 
     it('saves an unfinished game after every move', () => {

@@ -6,6 +6,9 @@ export default {
   setItem: async (key: string, value: string) => {
     storage.set(key, value);
   },
+  multiSet: async (entries: ReadonlyArray<readonly [string, string]>) => {
+    for (const [key, value] of entries) storage.set(key, value);
+  },
   removeItem: async (key: string) => {
     storage.delete(key);
   },

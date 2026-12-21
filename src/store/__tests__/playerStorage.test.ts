@@ -42,6 +42,49 @@ describe('player save', () => {
     expect(await storage.getItem(CORRUPT_SAVE_KEY)).toBe(corrupt);
   });
 
+  it('keeps the weekly missions of a save from before ISO weeks, during their week', async () => {
+    // Saves held a bare week number (52 on this Saturday): the missions were redrawn on update,
+    // losing their progress and unclaimed rewards
+    vi.setSystemTime(new Date(2026, 11, 19, 10, 0));
+    const { storage, usePlayerStore } = await loadModules();
+    const weeklyMissions = [
+      { id: 'w_score_5000', progress: 1200, target: 5000, claimed: false },
+      { id: 'w_lines_50', progress: 50, target: 50, claimed: false },
+    ];
+    await storage.setItem(SAVE_KEY, JSON.stringify({ weeklyMissionsWeek: 52, weeklyMissions }));
+
+    await usePlayerStore.getState().loadData();
+    expect(usePlayerStore.getState().weeklyMissions).toEqual(weeklyMissions);
+    expect(usePlayerStore.getState().weeklyMissionsWeek).toBe(202651);
+
+    // Drawn for week 52, not for 202651: still found, and claimed
+    expect(usePlayerStore.getState().claimMission('w_lines_50', 'weekly')).toBe(true);
+    expect(usePlayerStore.getState().coins).toBe(200);
+  });
+
+  it('reads the week of a versioned save as it is', async () => {
+    // Versioned saves hold getWeekKey(): a bare number there is no week to convert
+    vi.setSystemTime(new Date(2026, 11, 19, 10, 0));
+    const { storage, usePlayerStore } = await loadModules();
+    const weeklyMissions = [{ id: 'w_lines_50', progress: 50, target: 50, claimed: false }];
+    await storage.setItem(SAVE_KEY, JSON.stringify({ version: 1, weeklyMissionsWeek: 52, weeklyMissions }));
+
+    await usePlayerStore.getState().loadData();
+
+    expect(usePlayerStore.getState().weeklyMissions.every((m) => m.progress === 0)).toBe(true);
+  });
+
+  it('redraws the weekly missions of a save from an earlier week', async () => {
+    vi.setSystemTime(new Date(2026, 11, 19, 10, 0));
+    const { storage, usePlayerStore } = await loadModules();
+    const weeklyMissions = [{ id: 'w_lines_50', progress: 50, target: 50, claimed: true }];
+    await storage.setItem(SAVE_KEY, JSON.stringify({ weeklyMissionsWeek: 51, weeklyMissions }));
+
+    await usePlayerStore.getState().loadData();
+    expect(usePlayerStore.getState().weeklyMissionsWeek).toBe(202651);
+    expect(usePlayerStore.getState().weeklyMissions.every((m) => m.progress === 0 && !m.claimed)).toBe(true);
+  });
+
   it('never saves over a save it could not read', async () => {
     const { storage, usePlayerStore } = await loadModules();
     await storage.setItem(SAVE_KEY, JSON.stringify({ coins: 500 }));

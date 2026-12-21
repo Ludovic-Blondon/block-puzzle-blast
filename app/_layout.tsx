@@ -29,7 +29,8 @@ export default function RootLayout() {
     soundManager.init();
   }, []);
 
-  // The app may be closed while in the background: write the unfinished game now
+  // The app may be closed while in the background: write the unfinished game, and the player's
+  // pending changes with it, now
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background') useGameStore.getState().saveGameNow();
